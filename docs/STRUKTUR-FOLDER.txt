@@ -10,7 +10,7 @@ Folder halaman:
 
 Folder aset:
 - assets/css: semua file CSS.
-- assets/js: skrip aplikasi, generator, integrasi Gemini, dan fitur TKA.
+- assets/js: skrip aplikasi, generator, integrasi AI (Gemini/Groq/OpenRouter di gemini-ai.js), dan fitur TKA.
 - assets/pdf/matematika: seluruh modul PDF.
 
 Folder data:

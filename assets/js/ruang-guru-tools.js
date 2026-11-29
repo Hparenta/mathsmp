@@ -350,7 +350,7 @@
   async function runAI(mode) {
     if (!form.reportValidity()) return;
     if (!window.MathSMPGemini) {
-      showToast("Modul Gemini belum dimuat. Muat ulang halaman dan periksa file gemini-ai.js.");
+      showToast("Modul AI belum dimuat. Muat ulang halaman (Ctrl+F5) dan periksa file gemini-ai.js.");
       return;
     }
     if (mode === "revise" && !preview.querySelector(".rg-document")) {

@@ -14,7 +14,7 @@ MathSMP/
 │   └── ruang-guru/            # ATP dan tiga generator guru
 ├── assets/
 │   ├── css/                   # Seluruh stylesheet
-│   ├── js/                    # Mesin aplikasi dan integrasi Gemini
+│   ├── js/                    # Mesin aplikasi dan integrasi AI (Gemini, Groq, OpenRouter)
 │   └── pdf/matematika/        # Modul/bahan PDF
 ├── data/
 │   ├── atp/matematika/        # Data ATP dan workbook sumber
@@ -35,11 +35,21 @@ Buka `index.html` melalui browser. Untuk pengujian fitur yang memerlukan API lin
 3. Pada Settings → Pages, pilih branch `main` dan folder `/(root)`.
 4. Tunggu deployment selesai, lalu buka URL GitHub Pages.
 
-## Gemini API BYOK
+## AI gratis (BYOK) — Gemini, Groq, OpenRouter
 
-Generator menggunakan Gemini API dengan API Key milik masing-masing guru. Kunci tidak disimpan di file proyek. Secara default kunci disimpan selama sesi tab; opsi ingat perangkat menyimpannya di localStorage browser pada perangkat pribadi. Jangan pernah memasukkan API Key ke GitHub.
+Generator Ruang Guru memakai API Key milik masing-masing guru. Pilih penyedia pada panel "Hubungkan AI":
 
-Periksa kuota, model yang tersedia, harga, dan ketentuan privasi terbaru di dokumentasi resmi Google AI Studio/Gemini API sebelum digunakan. Hindari mengirim data pribadi atau data sensitif peserta didik.
+| Penyedia | Cara mengambil API Key | Catatan |
+|---|---|---|
+| Google Gemini (disarankan) | https://aistudio.google.com/api-keys | Memakai endpoint `generateContent`. Hanya model yang tercantum gratis pada tabel harga resmi; bila satu model penuh, model gratis lain dicoba otomatis. |
+| Groq | https://console.groq.com/keys | Sangat cepat; batas token per menit kecil, buat ±10 soal per permintaan. |
+| OpenRouter | https://openrouter.ai/keys | Pilih model berakhiran `:free`; daftar model gratis dimuat otomatis. 20 permintaan/menit, 50/hari. |
+
+API ChatGPT (OpenAI) dan Claude (Anthropic) berbayar sehingga tidak disertakan sebagai pilihan gratis.
+
+Kunci tidak disimpan di file proyek. Secara default kunci disimpan selama sesi tab; opsi "Ingat perangkat ini" menyimpannya di localStorage browser pada perangkat pribadi. Jangan pernah memasukkan API Key ke GitHub.
+
+Daftar model dan kuota gratis dapat berubah. Jika model bawaan berhenti gratis, ubah daftar `PROVIDERS` di `assets/js/gemini-ai.js` atau ketik Model ID baru langsung pada kolom "Model ID" di panel. Periksa kuota, harga, dan ketentuan privasi terbaru di situs resmi penyedia. Hindari mengirim data pribadi atau data sensitif peserta didik.
 
 ## Data ATP dan bank soal
 

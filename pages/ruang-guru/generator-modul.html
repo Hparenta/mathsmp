@@ -27,7 +27,7 @@
 <body data-generator="modul">
 <div id="site-header"></div>
 <script src="../../assets/js/site-header.js"></script>
-<main class="rg-generator-main"><div class="container"><div class="rg-generator-intro"><div><div class="rg-breadcrumb"><a href="ruang-guru.html">Ruang Guru</a> / Generator Modul Ajar</div><div class="rg-kicker">GENERATOR 02 · PERENCANAAN PEMBELAJARAN</div><h1>Generator Modul Ajar</h1><p>Pilih mata pelajaran, gunakan ATP jika tersedia, dan beri arahan. Gemini menyusun draf modul ajar sesuai karakteristik mapel untuk ditinjau dan diedit.</p></div></div>
+<main class="rg-generator-main"><div class="container"><div class="rg-generator-intro"><div><div class="rg-breadcrumb"><a href="ruang-guru.html">Ruang Guru</a> / Generator Modul Ajar</div><div class="rg-kicker">GENERATOR 02 · PERENCANAAN PEMBELAJARAN</div><h1>Generator Modul Ajar</h1><p>Pilih mata pelajaran, gunakan ATP jika tersedia, dan beri arahan. AI menyusun draf modul ajar sesuai karakteristik mapel untuk ditinjau dan diedit.</p></div></div>
 <section class="rg-mode-choice" id="moduleModeChoice" aria-labelledby="moduleModeTitle">
   <h2 id="moduleModeTitle">Pilih cara menyusun modul ajar</h2>
   <p>Tentukan alur kerja terlebih dahulu. Formulir akan menyesuaikan pilihan: mode manual menyediakan isian lengkap, sedangkan mode AI hanya meminta informasi inti dan AI menyusun bagian modul lainnya.</p>
@@ -41,42 +41,20 @@
     <button class="rg-mode-card ai" type="button" data-module-mode="ai" aria-describedby="aiModeDescription">
       <span class="rg-mode-icon" aria-hidden="true">✦</span>
       <strong>Buat dengan bantuan AI</strong>
-      <small id="aiModeDescription">Guru cukup menentukan identitas, mapel, materi, ATP/CP/TP/TPK, alokasi waktu, dan arahan. Gemini menyusun kegiatan, asesmen, diferensiasi, serta refleksi.</small>
+      <small id="aiModeDescription">Guru cukup menentukan identitas, mapel, materi, ATP/CP/TP/TPK, alokasi waktu, dan arahan. AI menyusun kegiatan, asesmen, diferensiasi, serta refleksi.</small>
       <span class="rg-mode-cta">Pilih mode AI →</span>
     </button>
   </div>
 </section>
 
-<section class="rg-ai-setup" id="geminiSetupPanel" aria-labelledby="geminiSetupTitle" hidden>
-  <div class="rg-ai-setup-head">
-    <div><span class="rg-ai-kicker">✦ GEMINI AI · FREE TIER · BYOK</span><h2 id="geminiSetupTitle">Hubungkan Gemini AI</h2><p>Gunakan API Key Gemini milik Anda sendiri. Masukkan sekali; centang “Ingat perangkat ini” bila ingin MathSMP mengingatnya pada browser pribadi.</p></div>
-    <a class="rg-ai-key-link" href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener noreferrer">Buat API Key di Google AI Studio ↗</a>
-  </div>
-  <div class="rg-ai-config-grid rg-ai-free-grid">
-    <div class="rg-ai-config-field rg-ai-key-field"><label for="geminiApiKey">Gemini API Key</label><div class="rg-ai-key-control"><input id="geminiApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="Tempel API Key Anda di sini"><button type="button" id="geminiToggleKey" class="rg-ai-quiet-btn">Lihat</button></div></div>
-    <div class="rg-ai-config-field"><label for="geminiModelSelect">Model Gemini (Free Tier)</label><select id="geminiModelSelect"><option value="gemini-3.8-flash">Gemini 3.8 Flash — Free Tier</option></select></div>
-    <div class="rg-ai-config-field"><label for="geminiModel">Model ID</label><input id="geminiModel" value="gemini-3.8-flash" readonly spellcheck="false"></div>
-  </div>
-  <div class="rg-ai-remember"><label for="geminiRememberKey"><input id="geminiRememberKey" type="checkbox"> <span><strong>Ingat perangkat ini</strong><small>Simpan API Key di browser perangkat pribadi agar tidak perlu memasukkannya lagi.</small></span></label></div>
-  <div class="rg-ai-config-actions"><button type="button" class="rg-action-btn rg-action-primary" id="geminiConnect">Uji koneksi Gemini</button><button type="button" class="rg-action-btn rg-action-secondary" id="geminiDisconnect">Hapus kunci</button><span id="geminiStatus" class="rg-ai-status" data-state="info" role="status" aria-live="polite">Belum terhubung. Masukkan API Key dari Google AI Studio, lalu uji koneksi.</span></div>
-  <div class="rg-ai-privacy"><strong>Keamanan, biaya, dan privasi — baca sebelum menghubungkan:</strong>
-    <ul>
-      <li>Gunakan API Key dari <a href="https://aistudio.google.com/api-keys" target="_blank" rel="noopener noreferrer">Google AI Studio</a> dan pastikan project Anda berada pada Free Tier. MathSMP mengirim permintaan langsung ke Google Gemini melalui HTTPS; kunci tidak ditulis ke file website atau GitHub.</li>
-      <li>Secara default kunci disimpan hanya pada sesi tab. Jika “Ingat perangkat ini” dicentang, kunci disimpan di <code>localStorage</code> browser dalam bentuk yang dapat dibaca oleh skrip pada origin yang sama dan orang yang menguasai profil browser/Developer Tools. Gunakan hanya pada komputer pribadi yang terlindungi; jangan aktifkan pada komputer sekolah/umum atau perangkat bersama. Tombol Hapus kunci menghapus penyimpanan MathSMP pada browser ini.</li>
-      <li>API Key tetap merupakan kredensial pribadi. Jangan bagikan, tempelkan ke chat, atau masukkan ke file GitHub. Jika diduga bocor, hapus/nonaktifkan kunci tersebut di Google AI Studio dan buat yang baru.</li>
-      <li>Gemini API Free Tier memiliki model, kuota, dan rate limit terbatas yang dapat berubah. MathSMP membatasi pilihan awal ke <code>gemini-3.8-flash</code> yang saat ini tercantum gratis untuk input dan output teks pada tabel harga resmi. Periksa <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener noreferrer">harga dan ketentuan resmi Gemini API</a> serta penggunaan di AI Studio. Jangan mengaktifkan Paid Tier atau billing jika ingin tetap menggunakan layanan gratis.</li>
-      <li>Google menyatakan konten Free Tier dapat digunakan untuk meningkatkan produk. Jangan kirim nama/NISN, nilai, data pribadi siswa, dokumen rahasia sekolah, atau informasi sensitif lainnya.</li>
-      <li>Hasil AI adalah draf. Guru tetap harus memeriksa kesesuaian kurikulum, fakta, kunci jawaban, pembahasan, dan kelayakan aktivitas sebelum digunakan.</li>
-    </ul>
-  </div>
-</section>
+<section class="rg-ai-setup" id="geminiSetupPanel" aria-labelledby="geminiSetupTitle" hidden><noscript><p>Fitur AI memerlukan JavaScript. Aktifkan JavaScript pada browser Anda.</p></noscript></section>
 
 <div class="rg-generator-layout" id="moduleGeneratorWorkspace" hidden><section class="rg-panel rg-form-panel"><div class="rg-mode-toolbar">
   <div><strong id="activeModuleMode">Mode belum dipilih</strong><br><span id="activeModuleModeHint">Pilih cara penyusunan modul.</span></div>
   <button class="rg-mode-change" type="button" id="changeModuleMode">Ganti pilihan</button>
 </div>
 <div class="rg-panel-heading"><h2>Identitas dan rancangan</h2><span class="rg-step-badge">LANGKAH 1</span></div>
-<form id="generatorForm"><div class="rg-ai-only-note" id="aiModeInputNote" hidden>Mode AI: isi bagian inti yang tersedia. Bagian seperti kompetensi awal, pemahaman bermakna, pertanyaan pemantik, langkah pembelajaran, asesmen, diferensiasi, dan refleksi akan disusun oleh Gemini. Anda dapat menyunting semua hasilnya setelah dokumen dibuat.</div><div class="rg-form-grid">
+<form id="generatorForm"><div class="rg-ai-only-note" id="aiModeInputNote" hidden>Mode AI: isi bagian inti yang tersedia. Bagian seperti kompetensi awal, pemahaman bermakna, pertanyaan pemantik, langkah pembelajaran, asesmen, diferensiasi, dan refleksi akan disusun oleh AI. Anda dapat menyunting semua hasilnya setelah dokumen dibuat.</div><div class="rg-form-grid">
 <div class="rg-field full"><label for="school">Nama sekolah</label><input id="school" placeholder="Nama sekolah"></div>
 <div class="rg-field"><label for="teacher">Nama guru</label><input id="teacher" placeholder="Nama penyusun"></div><div class="rg-field"><label for="subject">Mata pelajaran</label><input id="subject" name="subject" list="subjectSuggestions" value="Matematika" placeholder="Contoh: IPA, IPS, Bahasa Indonesia"><datalist id="subjectSuggestions"><option value="Matematika"><option value="IPA"><option value="IPS"><option value="Bahasa Indonesia"><option value="Bahasa Inggris"><option value="Pendidikan Pancasila"><option value="Informatika"><option value="Seni Budaya"><option value="PJOK"><option value="Prakarya"><option value="Pendidikan Agama"></datalist><span class="rg-hint">Bisa digunakan untuk semua mata pelajaran. Ketik nama mapel; AI akan menyesuaikan isi dengan disiplin yang dipilih.</span></div>
 <div class="rg-field"><label for="className">Kelas</label><select id="className"><option>VII</option><option>VIII</option><option>IX</option></select></div><div class="rg-field"><label for="phase">Fase</label><select id="phase"><option>D</option><option>E</option></select></div>
@@ -108,7 +86,7 @@
   <span class="rg-hint">AI membaca draf yang sedang tampil dan membuat versi revisi. Periksa kembali semua hasil sebelum digunakan.</span>
 </div>
 <div class="rg-preview-hint">Klik bagian dokumen untuk memperbaiki redaksi, menambah rincian, atau menyesuaikan kegiatan.</div><div class="rg-document-wrap"><div id="documentPreview" class="rg-document-placeholder"><div><span>▧</span><strong>Modul ajar belum dibuat</strong><p>Lengkapi data rancangan, lalu buat kerangka modul ajar.</p></div></div></div></section></div><a class="rg-back-link" href="ruang-guru.html">← Kembali ke Ruang Guru</a></div></main>
-<footer class="site-footer"><div class="container"><a class="brand footer-brand" href="../../index.html"><span class="brand-mark">∑</span><span>Math<span>SMP</span></span></a><div class="footer-bottom">© 2026 MathSMP · Generator Modul Ajar</div></div></footer><div class="rg-toast" id="toast" role="status" aria-live="polite"></div><script src="../../data/atp/matematika/atp-data.js"></script><script src="../../assets/js/gemini-ai.js"></script><script src="../../assets/js/ruang-guru-tools.js"></script>
+<footer class="site-footer"><div class="container"><a class="brand footer-brand" href="../../index.html"><span class="brand-mark">∑</span><span>Math<span>SMP</span></span></a><div class="footer-bottom">© 2026 MathSMP · Generator Modul Ajar</div></div></footer><div class="rg-toast" id="toast" role="status" aria-live="polite"></div><script src="../../data/atp/matematika/atp-data.js"></script><script src="../../assets/js/gemini-ai.js?v=20261129"></script><script src="../../assets/js/ruang-guru-tools.js"></script>
 <script>
 (() => {
   "use strict";
@@ -139,9 +117,9 @@
     aiButton.hidden = mode !== "ai";
     manualOnly.forEach(node => { node.hidden = mode === "ai"; });
     aiOnly.forEach(node => { node.hidden = mode === "manual"; });
-    modeTitle.textContent = mode === "ai" ? "Mode: Bantuan Gemini AI" : "Mode: Penyusunan manual";
+    modeTitle.textContent = mode === "ai" ? "Mode: Bantuan AI" : "Mode: Penyusunan manual";
     modeHint.textContent = mode === "ai"
-      ? "Isi informasi inti; Gemini menyusun bagian pembelajaran lainnya."
+      ? "Isi informasi inti; AI menyusun bagian pembelajaran lainnya."
       : "Isi seluruh bagian modul sesuai rancangan guru.";
     document.getElementById("generatorForm")?.scrollIntoView({behavior:"smooth", block:"start"});
   }
