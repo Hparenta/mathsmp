@@ -72,7 +72,7 @@
         'Salin kunci yang diawali <code>gsk_</code> — kunci hanya ditampilkan sekali. Tempel pada kolom <strong>API Key</strong> di atas.',
         'Klik <strong>Uji koneksi</strong>.'
       ],
-      note: "Groq sangat cepat, tetapi batas token per menit pada paket gratis kecil. Buat sekitar 10 soal atau kurang untuk satu permintaan; jika hasil terpotong atau muncul pesan batas, kurangi jumlah soal/tugas.",
+      note: "Groq sangat cepat, tetapi batas token per menit pada paket gratis kecil. Buat sekitar 10 soal atau kurang untuk satu permintaan. Modul ajar yang lengkap dan naskah soal panjang lebih aman dibuat dengan Gemini; jika hasil terpotong atau muncul pesan batas, kurangi jumlah soal/tugas.",
       privacy: 'Kuota gratis Groq terbatas dan dapat berubah; lihat <a href="https://console.groq.com/docs/rate-limits" target="_blank" rel="noopener noreferrer">Rate Limits Groq</a>. Periksa kebijakan data Groq sebelum mengirim materi.',
       quotaHint: "Batas permintaan/token Groq tercapai. Tunggu satu menit, kurangi jumlah soal, atau coba lagi besok."
     },
@@ -666,19 +666,30 @@
     required: Object.keys(properties)
   });
 
+  // Bagian modul ajar yang diisi AI. Urutan sama dengan skema di schemaFor("modul").
+  const MODUL_FIELDS = ["prior", "dimensionPlan", "understanding", "trigger", "model", "partnership", "environment", "digital", "resources", "opening", "core", "closing", "assessmentInitial", "assessmentFormative", "assessmentSummative", "rubric", "differentiation", "reflection"];
+
   function schemaFor(generatorType) {
     if (generatorType === "modul") {
       return objectSchema({
-        prior: stringProperty("Kompetensi awal dan prasyarat belajar."),
-        understanding: stringProperty("Pemahaman bermakna."),
-        trigger: stringProperty("Pertanyaan pemantik yang kontekstual."),
-        model: stringProperty("Model, pendekatan, metode, dan strategi pembelajaran."),
-        opening: stringProperty("Kegiatan pendahuluan terperinci."),
-        core: stringProperty("Kegiatan inti terperinci, runtut, berpusat pada peserta didik dan disertai aktivitas guru serta peserta didik."),
-        closing: stringProperty("Kegiatan penutup, simpulan, refleksi, umpan balik, dan tindak lanjut."),
-        assessment: stringProperty("Asesmen diagnostik, formatif, sumatif, teknik, instrumen, dan kriteria/rubrik."),
-        differentiation: stringProperty("Diferensiasi, dukungan, remedial, dan pengayaan."),
-        reflection: stringProperty("Pertanyaan refleksi untuk guru dan peserta didik.")
+        prior: stringProperty("Identifikasi murid: kesiapan atau pengetahuan awal, minat, dan kebutuhan belajar. Satu butir per baris."),
+        dimensionPlan: stringProperty("Penguatan Dimensi Profil Lulusan. Satu dimensi per baris dengan format 'Nama dimensi | wujud perilaku atau bukti yang dapat diamati dalam kegiatan'."),
+        understanding: stringProperty("Pemahaman bermakna: gagasan inti yang dipahami murid dan manfaatnya bagi kehidupan sehari-hari."),
+        trigger: stringProperty("Pertanyaan pemantik yang kontekstual, terbuka, dan menumbuhkan rasa ingin tahu. Satu pertanyaan per baris."),
+        model: stringProperty("Praktik pedagogis: nama model/strategi/metode, alasan pemilihan sesuai TP, pengelompokan murid, dan fase-fase sintaksnya bila model memiliki sintaks."),
+        partnership: stringProperty("Kemitraan pembelajaran yang realistis (orang tua, masyarakat atau sumber lokal, sesama guru, komunitas). Jika tidak relevan, tulis satu kalimat alasan."),
+        environment: stringProperty("Lingkungan pembelajaran: fisik, psikologis atau budaya kelas yang aman-nyaman-inklusif, dan virtual bila digunakan. Satu butir per baris."),
+        digital: stringProperty("Pemanfaatan digital yang sesuai ketersediaan sarana, dengan alternatif luring. Jika tidak digunakan, tulis satu kalimat alasan."),
+        resources: stringProperty("Sumber, media, alat, dan bahan belajar. Satu butir per baris."),
+        opening: stringProperty("Kegiatan awal. Satu kegiatan per baris dengan format 'durasi | [Label pengalaman · prinsip] uraian kegiatan guru dan murid'."),
+        core: stringProperty("Kegiatan inti: pengalaman Memahami, lalu Mengaplikasi, lalu Merefleksi proses kerja; mengikuti sintaks model. Satu kegiatan per baris dengan format 'durasi | [Label pengalaman · prinsip] uraian kegiatan guru dan murid'."),
+        closing: stringProperty("Kegiatan penutup: Merefleksi, simpulan oleh murid, umpan balik, dan tindak lanjut. Satu kegiatan per baris dengan format 'durasi | [Label pengalaman · prinsip] uraian kegiatan'."),
+        assessmentInitial: stringProperty("Asesmen awal di awal pembelajaran untuk mengetahui titik awal belajar murid: teknik, contoh instrumen/pertanyaan, dan tindak lanjut. Satu butir per baris."),
+        assessmentFormative: stringProperty("Asesmen formatif selama proses (observasi, unjuk kerja, penilaian diri/sejawat, pertanyaan), umpan balik, dan bukti belajar. Satu butir per baris."),
+        assessmentSummative: stringProperty("Asesmen sumatif: bentuk, contoh tugas atau soal, dan kriteria ketercapaian tujuan pembelajaran. Satu butir per baris."),
+        rubric: stringProperty("Rubrik 4 level. Satu kriteria per baris dengan format 'Kriteria | deskripsi Baru berkembang | deskripsi Layak | deskripsi Cakap | deskripsi Mahir'. Tanpa baris judul."),
+        differentiation: stringProperty("Diferensiasi (konten/proses/produk), dukungan, remedial, dan pengayaan berdasarkan hasil asesmen. Satu butir per baris."),
+        reflection: stringProperty("Pertanyaan refleksi untuk guru dan untuk murid. Satu pertanyaan per baris, diawali 'Guru:' atau 'Murid:'.")
       });
     }
     if (generatorType === "lkpd") {
@@ -696,10 +707,14 @@
         type: "array",
         items: objectSchema({
           type: { type: "string", enum: ["pg", "isian", "uraian"] },
-          question: stringProperty("Pernyataan soal secara lengkap dan mandiri."),
+          indicator: stringProperty("Indikator soal: kemampuan spesifik dari TP/TPK yang diukur, satu kalimat."),
+          level: { type: "string", enum: ["C1", "C2", "C3", "C4", "C5", "C6"], description: "Level kognitif Taksonomi Bloom revisi (Anderson dan Krathwohl)." },
+          question: stringProperty("Pernyataan soal secara lengkap dan mandiri, termasuk stimulus atau data yang diperlukan."),
           options: { type: "array", items: stringProperty("Satu pilihan jawaban. Untuk pilihan ganda harus tepat empat pilihan.") },
           answer: stringProperty("Untuk PG gunakan huruf A, B, C, atau D; untuk isian/uraian tulis jawaban akhir."),
-          explanation: stringProperty("Pembahasan atau alasan jawaban yang benar, dengan langkah hitung jika diperlukan.")
+          score: { type: "integer", description: "Skor maksimal butir: PG 1, isian 2, uraian sesuai jumlah langkah (3 sampai 6)." },
+          rubric: stringProperty("Pedoman penskoran. PG: 'Benar = 1, salah = 0'. Isian: jawaban benar dan variasi yang diterima. Uraian: kriteria per langkah beserta skornya (jumlah sama dengan skor maksimal), satu kriteria per baris."),
+          explanation: stringProperty("Pembahasan runtut sekaligus umpan balik edukatif; untuk PG jelaskan miskonsepsi yang diwakili pengecoh.")
         })
       }
     });
@@ -740,12 +755,22 @@
     ].join("\n");
 
     if (generatorType === "modul") {
-      const fields = ["prior", "understanding", "trigger", "model", "opening", "core", "closing", "assessment", "differentiation", "reflection"];
-      const current = Object.fromEntries(fields.map(key => [key, data[key] || ""]));
+      const current = Object.fromEntries(MODUL_FIELDS.map(key => [key, data[key] || ""]));
       const modeText = mode === "revise"
-        ? `TUGAS REVISI: Perbaiki dokumen sesuai instruksi berikut: ${revision}. Pertahankan bagian yang sudah baik dari dokumen saat ini, perbaiki hanya yang perlu, dan kembalikan semua field lengkap agar dokumen dapat dibangun ulang.\nDOKUMEN SAAT INI:\n${previousText}`
-        : "TUGAS: Susun draf modul ajar yang substantif, bukan sekadar kerangka atau daftar judul. Isi semua bagian dengan kegiatan konkret, urutan waktu yang masuk akal sesuai alokasi, pertanyaan/tugas, asesmen yang benar-benar dapat digunakan, kriteria keberhasilan, serta diferensiasi yang operasional.";
-      return `${common}\n\nJENIS DOKUMEN: MODUL AJAR ${subject.toUpperCase()} UNTUK SMP/MTs.\nKONTEKS ATP DAN FORMULIR:\n${JSON.stringify(context, null, 2)}\n\nDATA ISIAN SAAT INI:\n${JSON.stringify(current, null, 2)}\n\n${modeText}\n\nSYARAT KHUSUS:\n- Jangan mengisi atau mengarang CP resmi. Gunakan CP hanya jika guru telah memberikannya; jika tidak tersedia, jangan membuat bagian CP baru seolah-olah resmi.\n- Kegiatan inti harus berurutan, menyebut aktivitas guru dan peserta didik, serta sesuai dengan karakteristik mata pelajaran ${subject}.\n- Terapkan pengalaman belajar yang bermakna, berkesadaran, dan menggembirakan secara wajar; jangan sekadar menempelkan istilah tersebut.\n- Sertakan estimasi waktu tiap tahap jika alokasi tersedia dan pastikan totalnya masuk akal.\n- Asesmen harus memiliki contoh instrumen, indikator, kriteria keberhasilan, atau rubrik yang sesuai dengan kompetensi yang diukur.\n- Diferensiasi harus konkret untuk kebutuhan dukungan dan pengayaan.\n- Isi semua 10 field dalam JSON; gunakan string dengan pemisah baris untuk butir berurutan.`;
+        ? `TUGAS REVISI: Perbaiki dokumen sesuai instruksi berikut: ${revision}. Pertahankan bagian yang sudah baik, perbaiki hanya yang perlu, tetap patuhi seluruh PEDOMAN di bawah, dan kembalikan semua field lengkap agar dokumen dapat dibangun ulang.\nDOKUMEN SAAT INI:\n${previousText}`
+        : "TUGAS: Susun modul ajar yang substantif dan siap dipakai guru, bukan kerangka atau daftar judul. Isi semua bagian dengan kegiatan konkret, urutan waktu yang masuk akal sesuai alokasi, contoh kontekstual dari kehidupan sehari-hari murid, aktivitas murid yang aktif, satu gagasan pembelajaran inovatif yang realistis untuk sekolah, serta asesmen sederhana yang benar-benar dapat dilaksanakan.";
+      const guide = [
+        "PEDOMAN PEMBELAJARAN MENDALAM (rujukan: Panduan Pembelajaran dan Asesmen Kemendikdasmen dan standar proses terbaru). Terapkan pada langkah nyata, bukan sekadar menyebut istilahnya:",
+        "1. TIGA PRINSIP. Berkesadaran: murid menyadari tujuan dan alasan belajar, termotivasi dari dalam, serta mampu mengatur dan merefleksikan belajarnya (contoh: tujuan disampaikan dengan bahasa murid, pertanyaan pemantik, penilaian diri). Bermakna: konsep dikaitkan dengan pengalaman dan konteks nyata murid sehingga dapat diterapkan di luar kelas. Menggembirakan: suasana positif, aman, menantang tetapi terjangkau, ada pilihan, kolaborasi, permainan edukatif, atau karya, serta menghargai bakat dan minat. Tulis prinsip yang dominan pada label tiap kegiatan.",
+        "2. TIGA PENGALAMAN BELAJAR yang berurutan. Memahami: membangun pemahaman konsep melalui pemantik, pengamatan, eksplorasi, atau diskusi. Mengaplikasi: menerapkan pemahaman pada masalah, tugas, atau karya kontekstual secara individu atau kelompok. Merefleksi: menilai proses dan hasil belajar, mengaitkan dengan pengalaman, menerima umpan balik, dan merencanakan tindak lanjut. Kegiatan awal berisi pengondisian, apersepsi, asesmen awal, pertanyaan pemantik, dan penyampaian tujuan. Kegiatan inti wajib memuat Memahami, lalu Mengaplikasi, lalu Merefleksi proses kerja. Kegiatan penutup berisi Merefleksi: simpulan oleh murid, refleksi, umpan balik, dan tindak lanjut.",
+        "3. EMPAT UNSUR KERANGKA. Praktik pedagogis: pilih model, strategi, atau metode yang sesuai TP dan karakteristik materi. Jika guru telah mengisi model atau pendekatan, gunakan itu. Bila modelnya memiliki sintaks (misalnya Problem Based Learning, Project Based Learning, Discovery Learning, Inquiry, atau Cooperative Learning), ikuti sintaksnya secara tegas dan berurutan, dan tulis nama fase sintaks pada label tiap langkah inti bersama pengalaman belajarnya (misalnya '[Fase 1 Orientasi pada masalah · Memahami]'), dengan urutan fase yang tidak boleh dilompati. Kemitraan pembelajaran: orang tua, masyarakat atau sumber lokal, sesama guru, atau komunitas, hanya yang realistis. Lingkungan pembelajaran: tata ruang atau lokasi belajar, budaya kelas yang aman, nyaman, dan inklusif, serta ruang virtual bila ada. Pemanfaatan digital: sesuaikan dengan sarana yang tersedia dan sediakan alternatif luring. Unsur kemitraan dan digital boleh singkat atau dijelaskan tidak diperlukan, tetapi tidak boleh dikosongkan.",
+        "4. DIMENSI PROFIL LULUSAN ada delapan: keimanan dan ketakwaan kepada Tuhan YME, kewargaan, penalaran kritis, kreativitas, kolaborasi, kemandirian, kesehatan, dan komunikasi. Gunakan dimensi yang dipilih guru; jika kosong, pilih 2 sampai 3 yang paling relevan. Pada field dimensionPlan, jelaskan wujud penguatan yang dapat diamati untuk tiap dimensi dan jangan mengklaim semua dimensi. Jangan memakai istilah 'Profil Pelajar Pancasila'.",
+        "5. ASESMEN (selaras Panduan Pembelajaran dan Asesmen). Pembelajaran dan asesmen adalah satu kesatuan. Prinsip: berkeadilan (tidak bias), objektif (berdasarkan kriteria yang jelas), dan edukatif (hasil dipakai sebagai umpan balik). Asesmen awal dilakukan di awal pembelajaran untuk memahami titik awal belajar murid; sertakan contoh pertanyaan atau instrumen singkat beserta tindak lanjutnya bila kesiapan murid rendah atau tinggi. Asesmen formatif dilakukan selama proses (observasi, unjuk kerja, penilaian diri, penilaian sejawat, pertanyaan) untuk memberi umpan balik; bersifat berisiko rendah dan tidak dipakai langsung sebagai nilai rapor. Asesmen sumatif membandingkan capaian murid dengan kriteria ketercapaian tujuan pembelajaran; jika alokasi waktu hanya mencukupi sebagian materi, sumatif boleh dijadwalkan pada pertemuan berikutnya dan harus ditulis jelas. Rubrik memakai empat level: Baru berkembang, Layak, Cakap, Mahir, dengan deskripsi tiap level yang spesifik dan dapat diamati. Tuliskan kriteria ketercapaian dengan jelas.",
+        "6. DIFERENSIASI, REMEDIAL, DAN PENGAYAAN harus konkret (konten, proses, atau produk) dan dihubungkan dengan hasil asesmen awal atau formatif.",
+        "7. KETENTUAN PENULISAN. Gunakan istilah 'murid' (bukan 'siswa' atau 'peserta didik'). Satu jam pelajaran SMP/MTs adalah 40 menit; jumlah durasi kegiatan awal, inti, dan penutup harus sama dengan alokasi waktu yang diberikan (jika alokasi tidak tersedia, gunakan 2 jam pelajaran, yaitu 80 menit). Utamakan konteks kehidupan sehari-hari murid dan lingkungan sekitar sekolah; gunakan konteks lokal yang disebut guru pada arahan tambahan. Jangan mengarang CP resmi, nomor regulasi, atau kutipan sumber.",
+        "8. FORMAT KELUARAN. Setiap field berupa string; pisahkan butir dengan baris baru. Jangan memakai Markdown, nomor, atau simbol daftar pada awal baris. Untuk opening, core, dan closing, setiap baris berformat persis: 'durasi | [Label] uraian', misalnya '10 menit | [Berkesadaran] Guru ... Murid ...' atau '25 menit | [Memahami · Bermakna] Guru ... Murid ...'. Label berisi pengalaman belajar, prinsip, dan/atau nama fase sintaks, dan setiap baris memuat aktivitas guru sekaligus aktivitas murid. Untuk dimensionPlan, format 'Nama dimensi | wujud penguatan'. Untuk rubric, setiap baris memiliki tepat lima kolom dipisahkan ' | ' (kriteria, Baru berkembang, Layak, Cakap, Mahir) tanpa baris judul. Tanda '|' hanya boleh dipakai sebagai pemisah kolom tersebut. Isi semua " + MODUL_FIELDS.length + " field dalam JSON: " + MODUL_FIELDS.join(", ") + "."
+      ].join("\n");
+      return `${common}\n\nJENIS DOKUMEN: MODUL AJAR ${subject.toUpperCase()} UNTUK SMP/MTs BERPENDEKATAN PEMBELAJARAN MENDALAM.\nKONTEKS ATP DAN FORMULIR:\n${JSON.stringify(context, null, 2)}\n\nDATA ISIAN SAAT INI:\n${JSON.stringify(current, null, 2)}\n\n${modeText}\n\n${guide}\n\nCatatan tambahan: jangan mengisi atau mengarang CP resmi. Kegiatan harus sesuai karakteristik mata pelajaran ${subject}.`;
     }
 
     if (generatorType === "lkpd") {
@@ -761,13 +786,29 @@
     const requestedCount = Math.max(1, Math.min(40, Number.parseInt(data.questionCount, 10) || 10));
     const questionType = data.questionType || "pg";
     const typeText = { pg: "pilihan ganda", isian: "isian singkat", uraian: "uraian", campuran: "campuran PG, isian singkat, dan uraian" }[questionType] || "pilihan ganda";
+    const kindMap = {
+      formatif: "ASESMEN FORMATIF: dilakukan selama pembelajaran untuk memantau kemajuan dan memberi umpan balik; berisiko rendah dan tidak dipakai langsung sebagai nilai rapor. Fokuskan butir pada diagnosis pemahaman dan miskonsepsi, dengan pembahasan yang menjadi umpan balik.",
+      sumatif_lingkup: "ASESMEN SUMATIF LINGKUP MATERI: menilai ketercapaian tujuan pembelajaran setelah satu lingkup materi, lalu dibandingkan dengan kriteria ketercapaian. Seluruh TP/TPK yang diberikan harus terwakili secara proporsional.",
+      sumatif_semester: "ASESMEN SUMATIF AKHIR SEMESTER: menilai ketercapaian beberapa tujuan pembelajaran selama semester. Cakupan harus luas dan seimbang antar TP/TPK; jangan memusatkan butir pada satu subtopik."
+    };
+    const kindText = kindMap[data.assessmentKind] || kindMap.formatif;
     const modeText = mode === "revise"
-      ? `TUGAS REVISI: Revisi naskah soal mengikuti instruksi: ${revision}. Pertahankan jumlah soal tepat ${requestedCount} dan bentuk ${typeText}. Gunakan dokumen saat ini sebagai dasar, tetapi perbaiki soal yang diminta.\nDOKUMEN SAAT INI:\n${previousText}`
-      : `TUGAS: Buat tepat ${requestedCount} butir soal tipe ${typeText}, lengkap dan siap digunakan sebagai draf evaluasi kelas.`;
+      ? `TUGAS REVISI: Revisi naskah soal mengikuti instruksi: ${revision}. Pertahankan jumlah soal tepat ${requestedCount} dan bentuk ${typeText}, serta tetap patuhi seluruh kaidah penilaian di bawah. Gunakan dokumen saat ini sebagai dasar, tetapi perbaiki soal yang diminta.\nDOKUMEN SAAT INI:\n${previousText}`
+      : `TUGAS: Buat tepat ${requestedCount} butir soal tipe ${typeText}, lengkap dengan indikator, level kognitif, kunci, pedoman penskoran, dan pembahasan, siap digunakan sebagai draf asesmen kelas.`;
     const mathSpecific = isMath
-      ? "- Untuk soal Matematika, kerjakan ulang setiap perhitungan sebelum menetapkan kunci dan pembahasan. Tampilkan satuan dan langkah penyelesaian yang diperlukan."
+      ? "- Untuk soal Matematika, kerjakan ulang setiap perhitungan sebelum menetapkan kunci, pedoman penskoran, dan pembahasan. Tampilkan satuan dan langkah penyelesaian yang diperlukan."
       : "- Untuk mata pelajaran selain Matematika, gunakan istilah dan konsep yang tepat sesuai disiplin ilmu; pastikan kunci benar dan pembahasan menjelaskan alasan berdasarkan informasi pada soal atau pengetahuan mapel yang mapan.";
-    return `${common}\n\nJENIS DOKUMEN: NASKAH SOAL ${subject.toUpperCase()} SMP/MTs.\nKONTEKS ATP DAN FORMULIR:\n${JSON.stringify(context, null, 2)}\nJUMLAH SOAL: ${requestedCount}.\nBENTUK SOAL: ${typeText}.\nPETUNJUK PENGERJAAN: ${data.instruction || "Bacalah setiap soal dengan teliti."}\n\n${modeText}\n\nSYARAT KHUSUS:\n- Semua butir harus mengukur TP/TPK atau tujuan yang dipilih dan sesuai dengan mata pelajaran ${subject}. Variasikan konteks dan proses berpikir; jangan mengulang soal yang sama dengan angka atau kata berbeda.\n- Untuk pilihan ganda, setiap soal harus memiliki tepat empat opsi A-D yang masuk akal, hanya satu jawaban benar, dan distraktor harus sejenis serta tidak ambigu. Field answer harus berupa huruf A, B, C, atau D.\n- Untuk isian/uraian, options harus array kosong dan answer berisi jawaban final atau pokok jawaban yang dinilai.\n- Untuk bentuk campuran, distribusikan jenis pg/isian/uraian secara seimbang sedekat mungkin sambil tetap berjumlah tepat ${requestedCount}.\n${mathSpecific}\n- Sertakan pembahasan atau alasan kunci yang jelas, bukan hanya mengulang jawaban.\n- Hindari menyebut soal ini sebagai soal TKA. Ini adalah naskah kuis/evaluasi reguler kecuali guru menyatakan lain.\n- Kembalikan array questions tepat ${requestedCount} elemen dengan field type, question, options, answer, explanation.`;
+    const rules = [
+      "KAIDAH ASESMEN (selaras Panduan Pembelajaran dan Asesmen Kemendikdasmen):",
+      "- Keselarasan dengan tujuan: setiap butir mengukur TP/TPK yang diberikan. Isi field indicator dengan indikator soal, yaitu kemampuan spesifik yang diukur, satu kalimat. Jangan membuat butir yang tidak terkait TP/TPK.",
+      "- Level kognitif: isi field level dengan C1 sampai C6 menurut Taksonomi Bloom revisi (Anderson dan Krathwohl). Variasikan level; jangan hanya C1 dan C2. Sebagai pedoman, usahakan sekitar sepertiga butir berada pada C4 atau lebih tinggi bila sesuai TP dan kelas; untuk asesmen formatif boleh lebih banyak C1 sampai C3 untuk memetakan pemahaman. Level harus benar-benar sesuai tuntutan berpikir pada soal.",
+      "- Bermakna dan kontekstual: gunakan stimulus dari kehidupan sehari-hari murid (data, teks, situasi, tabel, atau deskripsi gambar) yang lengkap dan mandiri sehingga soal dapat dijawab hanya dari informasi pada soal dan penguasaan materi. Hindari soal hafalan murni. Variasikan konteks; jangan mengulang soal yang sama dengan angka atau kata berbeda.",
+      "- Prinsip berkeadilan: bebas bias SARA, gender, status ekonomi, dan wilayah; jangan memakai konteks atau istilah yang hanya dipahami kelompok tertentu atau memerlukan barang khusus; bahasa baku, jelas, inklusif, sesuai kelas; tanpa data pribadi.",
+      "- Prinsip objektif: setiap soal memiliki satu kunci yang dapat diverifikasi. Isi field rubric dengan pedoman penskoran yang rinci sehingga dua penilai berbeda memberi skor yang sama, dan field score dengan bilangan bulat. PG: skor 1, rubric 'Benar = 1, salah = 0'. Isian singkat: skor 2, rubric berisi jawaban benar beserta variasi yang diterima. Uraian: skor 3 sampai 6 sesuai jumlah langkah, rubric berisi kriteria per langkah beserta skornya (satu kriteria per baris, jumlah skor sama dengan score).",
+      "- Prinsip edukatif: field explanation berisi pembahasan runtut yang berfungsi sebagai umpan balik; untuk PG, jelaskan miskonsepsi yang diwakili pengecoh dan gunakan bahasa yang mendukung pola pikir bertumbuh.",
+      "- Kaidah penulisan butir: pokok soal jelas, ringkas, hanya memuat satu masalah, dan tidak memberi petunjuk jawaban. Hindari kalimat negatif ganda. Untuk pilihan ganda, setiap soal memiliki tepat empat opsi A-D yang homogen, panjang relatif seimbang, dan logis; pengecoh berasal dari kesalahan atau miskonsepsi yang umum; opsi berupa angka diurutkan; jangan memakai 'semua jawaban benar', 'semua jawaban salah', atau 'tidak ada jawaban benar'; sebarkan posisi kunci A, B, C, dan D secara acak dan merata. Untuk isian singkat, jawaban harus tunggal dan tidak ambigu."
+    ].join("\n");
+    return `${common}\n\nJENIS DOKUMEN: NASKAH SOAL ${subject.toUpperCase()} SMP/MTs.\nJENIS ASESMEN: ${kindText}\nKONTEKS ATP DAN FORMULIR:\n${JSON.stringify(context, null, 2)}\nJUMLAH SOAL: ${requestedCount}.\nBENTUK SOAL: ${typeText}.\nPETUNJUK PENGERJAAN: ${data.instruction || "Bacalah setiap soal dengan teliti."}\n\n${modeText}\n\n${rules}\n\nSYARAT KHUSUS:\n- Untuk isian/uraian, options harus array kosong dan answer berisi jawaban final atau pokok jawaban yang dinilai. Untuk PG, field answer harus berupa huruf A, B, C, atau D.\n- Untuk bentuk campuran, distribusikan jenis pg/isian/uraian secara seimbang sedekat mungkin sambil tetap berjumlah tepat ${requestedCount}.\n${mathSpecific}\n- Hindari menyebut soal ini sebagai soal TKA. Ini adalah naskah asesmen kelas reguler kecuali guru menyatakan lain.\n- Kembalikan array questions tepat ${requestedCount} elemen dengan field type, indicator, level, question, options, answer, score, rubric, explanation.`;
   }
 
 

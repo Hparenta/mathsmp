@@ -116,3 +116,38 @@
 .rg-ai-remember span{display:grid;gap:3px}
 .rg-ai-remember small{font-size:10px;font-weight:500;color:#71819a;line-height:1.45}
 @media(max-width:760px){.rg-ai-free-grid{grid-template-columns:1fr}}
+
+.rg-form-subhead{border-top:1px dashed #cfdbef;margin-top:6px;padding-top:12px}
+.rg-form-subhead h3{margin:0 0 3px;color:#1c345f;font:800 12px 'Plus Jakarta Sans',sans-serif}
+
+/* Modul ajar: tabel modern */
+.rg-document .rg-mod-banner{border:0;border-radius:12px;overflow:hidden;background:linear-gradient(120deg,#14294d,#1f4fa3);margin:0 0 14px}
+.rg-document .rg-mod-banner td{border:0;background:transparent;color:#fff;text-align:center;padding:18px 20px}
+.rg-document .rg-mod-banner h1{color:#fff;margin:6px 0 4px;font-size:22pt;letter-spacing:2px}
+.rg-document .rg-mod-banner p{margin:0;color:#dbe6f7}
+.rg-mod-kicker{font-size:8pt;font-weight:700;letter-spacing:1.2px;color:#a9c6ff}
+.rg-document .rg-mod-table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid #c9d6ea;border-radius:8px;overflow:hidden;margin:8px 0 14px;font-size:10.5pt}
+.rg-document .rg-mod-table th,.rg-document .rg-mod-table td{border:0;border-bottom:1px solid #e1e8f3;padding:8px 10px;vertical-align:top;text-align:left}
+.rg-document .rg-mod-table tr:last-child>th,.rg-document .rg-mod-table tr:last-child>td{border-bottom:0}
+.rg-document .rg-mod-table thead th{background:#1f4fa3;color:#fff;font-size:9.5pt;letter-spacing:.3px}
+.rg-document .rg-mod-table tbody th{background:#eaf1fc;color:#14294d;width:27%;font-weight:700}
+.rg-document .rg-mod-table tbody tr:nth-child(even) td{background:#f8fafd}
+.rg-document .rg-mod-id tbody th{width:17%}
+.rg-document .rg-mod-steps th.rg-mod-time,.rg-document .rg-mod-steps td.rg-mod-time{width:78px;text-align:center;white-space:nowrap;font-weight:700;color:#1f4fa3}
+.rg-document .rg-mod-rubric tbody th{width:16%}
+.rg-document .rg-mod-total td{background:#eef3fb!important;font-weight:700;text-align:right}
+.rg-document .rg-mod-total td:first-child{text-align:center}
+.rg-mod-chip{display:inline-block;background:#e3ecfb;color:#1f4fa3;border-radius:999px;padding:1px 9px;font-size:8.5pt;font-weight:700;margin-right:4px}
+.rg-mod-list{margin:0;padding-left:18px}.rg-mod-list li{margin:2px 0}
+.rg-document .rg-mod-table p{margin:0}
+.rg-document .rg-mod-section h2{border-left:5px solid #1f4fa3;padding:2px 0 2px 10px;margin:22px 0 6px;font-size:13pt}
+.rg-mod-h3{margin:12px 0 2px;color:#1f4fa3}
+.rg-mod-scroll{overflow-x:auto}
+.rg-document .rg-sign{width:100%;border:0;margin-top:30px;page-break-inside:avoid;border-collapse:collapse}
+.rg-document .rg-sign td{border:0;background:transparent;width:50%;text-align:center;vertical-align:top;padding:4px}
+.rg-document .rg-sign p{margin:0}
+.rg-sign-name{font-weight:700;text-decoration:underline}
+.rg-mod-foot{margin-top:18px;color:#6b7a90}
+.rg-document .rg-mod-table,.rg-document .rg-mod-banner{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rg-document .rg-mod-table tr{page-break-inside:avoid}
+@media(max-width:760px){.rg-document .rg-mod-table{font-size:9.5pt}.rg-document .rg-mod-rubric{min-width:640px}}

@@ -33,46 +33,179 @@
   const section = (title, content) => `<section class="rg-doc-section"><h2>${esc(title)}</h2>${content || '<p class="rg-output-empty">[Lengkapi bagian ini]</p>'}</section>`;
   const safeFileName = value => (String(value || "MathSMP-Dokumen").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 65) || "MathSMP-Dokumen");
 
+  /* ---------- Pembantu tampilan dokumen ---------- */
+  const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  const longDate = value => {
+    const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return String(value || "");
+    return `${Number(match[3])} ${MONTHS[Number(match[2]) - 1] || ""} ${match[1]}`;
+  };
+  const lines = value => String(value || "").split(/\n+/).map(line => line.trim()).filter(Boolean);
+  const stripBullet = line => line.replace(/^(?:[-•*–]|\d+[.)])\s+/, "");
+  const emptyNote = '<p class="rg-output-empty">[Belum diisi — klik untuk melengkapi]</p>';
+  const brLines = value => lines(value).map(esc).join("<br>");
+
+  // Satu baris menjadi paragraf; beberapa baris menjadi daftar butir.
+  const cellList = value => {
+    const rows = lines(value).map(stripBullet);
+    if (!rows.length) return emptyNote;
+    if (rows.length === 1) return `<p>${esc(rows[0])}</p>`;
+    return `<ul class="rg-mod-list">${rows.map(row => `<li>${esc(row)}</li>`).join("")}</ul>`;
+  };
+
+  const kvTable = (rows, head) => `<table class="rg-mod-table rg-mod-kv">${head ? `<thead><tr><th>${esc(head[0])}</th><th>${esc(head[1])}</th></tr></thead>` : ""}<tbody>${rows.map(([label, html]) => `<tr><th scope="row">${esc(label)}</th><td>${html}</td></tr>`).join("")}</tbody></table>`;
+  const modSection = (title, content) => `<section class="rg-doc-section rg-mod-section"><h2>${esc(title)}</h2>${content}</section>`;
+
+  function activityTable(label, value) {
+    const rows = lines(value).map(line => {
+      const bar = line.indexOf("|");
+      const hasTime = bar > 0 && bar <= 30;
+      const time = hasTime ? line.slice(0, bar).trim() : "";
+      let text = hasTime ? line.slice(bar + 1).trim() : line;
+      const chip = text.match(/^\[([^\]]{2,80})\]\s*/);
+      if (chip) text = text.slice(chip[0].length);
+      return { time, chip: chip ? chip[1] : "", text };
+    });
+    const parsed = rows.map(row => row.time.match(/^(\d+)\s*(?:menit|mnt)?$/i));
+    const minutes = rows.length && parsed.every(Boolean) ? parsed.reduce((sum, match) => sum + Number.parseInt(match[1], 10), 0) : null;
+    const body = rows.length
+      ? rows.map(row => `<tr><td class="rg-mod-time">${row.time ? esc(row.time) : "—"}</td><td>${row.chip ? `<span class="rg-mod-chip">${esc(row.chip)}</span> ` : ""}${esc(row.text)}</td></tr>`).join("")
+      : `<tr><td class="rg-mod-time">—</td><td><span class="rg-output-empty">[Belum diisi — klik untuk melengkapi]</span></td></tr>`;
+    const total = minutes === null ? "" : `<tr class="rg-mod-total"><td>Jumlah</td><td>${minutes} menit</td></tr>`;
+    return {
+      minutes,
+      html: `<h3 class="rg-mod-h3">${esc(label)}</h3><table class="rg-mod-table rg-mod-steps"><thead><tr><th class="rg-mod-time">Waktu</th><th>Kegiatan Pembelajaran (guru dan murid)</th></tr></thead><tbody>${body}${total}</tbody></table>`
+    };
+  }
+
+  function rubricTable(value) {
+    const head = ["Kriteria", "Baru Berkembang", "Layak", "Cakap", "Mahir"];
+    const body = lines(value)
+      .map(line => line.split("|").map(cell => cell.trim()))
+      .filter(cells => !/^kriteria$/i.test(cells[0] || ""))
+      .map(cells => head.map((_, index) => cells[index] || ""));
+    if (!body.length) body.push(head.map(() => ""));
+    const cell = (text, index) => (index === 0
+      ? `<th scope="row">${text ? esc(text) : "&nbsp;"}</th>`
+      : `<td>${text ? esc(text) : "&nbsp;"}</td>`);
+    return `<div class="rg-mod-scroll"><table class="rg-mod-table rg-mod-rubric"><thead><tr>${head.map(item => `<th>${esc(item)}</th>`).join("")}</tr></thead><tbody>${body.map(cells => `<tr>${cells.map(cell).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }
+
+  function dimensionTable() {
+    const planned = lines(get("dimensionPlan")).map(line => {
+      const bar = line.indexOf("|");
+      return bar > 0 ? [line.slice(0, bar).trim(), line.slice(bar + 1).trim()] : [stripBullet(line), ""];
+    });
+    const chosen = get("dimensions").split(/[,;\n]+/).map(item => item.trim()).filter(Boolean).map(item => [item, ""]);
+    const rows = planned.length ? planned : chosen;
+    if (!rows.length) return kvTable([["Dimensi Profil Lulusan", emptyNote]]);
+    return kvTable(rows.map(([name, detail]) => [name, detail ? `<p>${esc(detail)}</p>` : '<p class="rg-output-empty">[Jelaskan wujud penguatan yang teramati]</p>']), ["Dimensi Profil Lulusan", "Wujud penguatan yang teramati"]);
+  }
+
+  function signatureBlock() {
+    const blank = "……………………………";
+    const school = get("school");
+    const placeDate = `${get("signPlace") || "………………"}, ${longDate(get("signDate")) || "………………"}`;
+    const column = (top, role, name, nip) => `<td class="rg-sign-col"><p>${esc(top)}</p><p><strong>${esc(role)}</strong></p><p class="rg-sign-space">&nbsp;<br>&nbsp;<br>&nbsp;</p><p class="rg-sign-name">${esc(name || blank)}</p><p>NIP. ${esc(nip || "……………………")}</p></td>`;
+    return `<table class="rg-sign"><tbody><tr>${column("Mengetahui,", `Kepala ${school || "Sekolah"}`, get("principalName"), get("principalNip"))}${column(placeDate, `Guru ${get("subject") || "Mata Pelajaran"}`, get("teacher"), get("teacherNip"))}</tr></tbody></table>`;
+  }
+
   function buildQuestionDocument() {
     const count = Math.max(1, Math.min(40, Number.parseInt(get("questionCount"), 10) || 10));
     const typeLabel = {pg: "Pilihan Ganda", isian: "Isian Singkat", uraian: "Uraian", campuran: "Campuran"}[get("questionType")] || "Pilihan Ganda";
-    const questionBlock = (number, kind) => {
-      if (kind === "pg") return `<div class="rg-doc-question"><p><strong>${number}.</strong> [Tuliskan pernyataan atau soal di sini]</p><ol class="rg-doc-options" type="A"><li>[Pilihan A]</li><li>[Pilihan B]</li><li>[Pilihan C]</li><li>[Pilihan D]</li></ol></div>`;
-      if (kind === "isian") return `<div class="rg-doc-question"><p><strong>${number}.</strong> [Tuliskan soal isian singkat di sini]</p><p>Jawaban: ........................................................................................................</p></div>`;
+    const kind = get("assessmentKind") || "formatif";
+    const kindLabel = {formatif: "Asesmen Formatif", sumatif_lingkup: "Asesmen Sumatif Lingkup Materi", sumatif_semester: "Asesmen Sumatif Akhir Semester"}[kind] || "Asesmen Formatif";
+    const kindNote = kind === "formatif"
+      ? "Hasil asesmen formatif dipakai untuk umpan balik dan perbaikan pembelajaran; tidak dipakai langsung sebagai nilai rapor."
+      : "Hasil asesmen sumatif dibandingkan dengan kriteria ketercapaian tujuan pembelajaran yang ditetapkan guru.";
+    const questionBlock = (number, kindOfQuestion) => {
+      if (kindOfQuestion === "pg") return `<div class="rg-doc-question"><p><strong>${number}.</strong> [Tuliskan pernyataan atau soal di sini]</p><ol class="rg-doc-options" type="A"><li>[Pilihan A]</li><li>[Pilihan B]</li><li>[Pilihan C]</li><li>[Pilihan D]</li></ol></div>`;
+      if (kindOfQuestion === "isian") return `<div class="rg-doc-question"><p><strong>${number}.</strong> [Tuliskan soal isian singkat di sini]</p><p>Jawaban: ........................................................................................................</p></div>`;
       return `<div class="rg-doc-question"><p><strong>${number}.</strong> [Tuliskan soal uraian di sini]</p><div class="rg-doc-answer-space"></div><div class="rg-doc-answer-space"></div></div>`;
     };
     const generatedQuestions = Array.isArray(aiContent?.questions) ? aiContent.questions : null;
     const blocks = generatedQuestions
       ? generatedQuestions.map((item, index) => {
-          const kind = item.type || "pg";
-          const kindLabel = { pg: "Pilihan Ganda", isian: "Isian Singkat", uraian: "Uraian" }[kind] || "Soal";
+          const itemKind = item.type || "pg";
+          const itemLabel = { pg: "Pilihan Ganda", isian: "Isian Singkat", uraian: "Uraian" }[itemKind] || "Soal";
           let detail = "";
-          if (kind === "pg") {
+          if (itemKind === "pg") {
             detail = `<ol class="rg-doc-options" type="A">${(item.options || []).map(option => `<li>${esc(option)}</li>`).join("")}</ol>`;
-          } else if (kind === "isian") {
+          } else if (itemKind === "isian") {
             detail = '<p>Jawaban: ........................................................................................................</p>';
           } else {
             detail = '<div class="rg-doc-answer-space"></div><div class="rg-doc-answer-space"></div>';
           }
-          return `<div class="rg-doc-question"><p><strong>${index + 1}.</strong> <span class="rg-doc-small">[${esc(kindLabel)}]</span> ${esc(item.question)}</p>${detail}</div>`;
+          return `<div class="rg-doc-question"><p><strong>${index + 1}.</strong> <span class="rg-doc-small">[${esc(itemLabel)}]</span> ${esc(item.question)}</p>${detail}</div>`;
         }).join("")
       : Array.from({length: count}, (_, index) => {
-          let kind = get("questionType");
-          if (kind === "campuran") kind = ["pg", "isian", "uraian"][index % 3];
-          return questionBlock(index + 1, kind);
+          let itemKind = get("questionType");
+          if (itemKind === "campuran") itemKind = ["pg", "isian", "uraian"][index % 3];
+          return questionBlock(index + 1, itemKind);
         }).join("");
     const school = get("school");
     const includeKey = get("includeKey");
+    const formLabel = item => ({ pg: "Pilihan Ganda", isian: "Isian Singkat", uraian: "Uraian" }[item.type] || "—");
+    const maxScore = generatedQuestions ? generatedQuestions.reduce((sum, item) => sum + (Number(item.score) || 0), 0) : null;
+
+    const blueprintRows = generatedQuestions
+      ? generatedQuestions.map((item, i) => `<tr><td>${i + 1}</td><td>${item.indicator ? esc(item.indicator) : "—"}</td><td>${esc(item.level || "—")}</td><td>${esc(formLabel(item))}</td><td>${esc(item.score)}</td></tr>`).join("")
+      : Array.from({length: count}, (_, i) => `<tr><td>${i + 1}</td><td>[Indikator soal / TP yang diukur]</td><td>[C1–C6]</td><td>[Bentuk]</td><td>[Skor]</td></tr>`).join("");
     const keyRows = generatedQuestions
-      ? generatedQuestions.map((item, i) => `<tr><td>${i + 1}</td><td>${esc(item.answer || "")}</td><td>${esc(item.explanation || "")}</td></tr>`).join("")
-      : Array.from({length: count}, (_, i) => `<tr><td>${i + 1}</td><td>[Isi kunci]</td><td>[Tuliskan pembahasan]</td></tr>`).join("");
-    const keyPage = includeKey ? `<div style="page-break-before:always"></div><h2>KUNCI JAWABAN DAN PEMBAHASAN (UNTUK GURU)</h2><p class="rg-doc-small">${generatedQuestions ? "Kunci dan pembahasan merupakan draf AI; guru wajib memeriksa kembali sebelum digunakan." : "Lengkapi kunci dan pembahasan setelah butir soal selesai ditinjau."}</p><table><thead><tr><th style="width:50px">No.</th><th style="width:150px">Kunci</th><th>Pembahasan / alasan jawaban</th></tr></thead><tbody>${keyRows}</tbody></table>` : "";
-    return `<h1>NASKAH SOAL ${esc((get("subject") || "MATA PELAJARAN").toUpperCase())}</h1><p class="rg-doc-subtitle">${fallback(school)}${school ? "<br>" : ""}Tahun Pelajaran: [Isi tahun pelajaran]</p>${metaTable([["Mata Pelajaran", get("subject") || "Mata Pelajaran"],["Kelas / Semester", `${get("className") || "…"} / ${get("semester") || "…"}`],["Materi", get("topic")],["Dimensi Profil Lulusan", get("dimensions")],["Nama", "........................................................"],["Hari / Tanggal", "........................................................"],["Alokasi Waktu", "........................................................"]])}${section("Capaian Pembelajaran (CP)", paragraphs(get("cp")))}${section("Tujuan Pembelajaran (TP)", paragraphs(get("mainObjective")))}${section("Tujuan Pembelajaran Khusus (TPK) / Tujuan yang Diukur", paragraphs(get("objective")))}${section("Petunjuk Pengerjaan", paragraphs(get("instruction")))}<h2>SOAL (${esc(typeLabel.toUpperCase())})</h2>${blocks}${keyPage}<p class="rg-doc-small" style="margin-top:24px;text-align:center">MathSMP · Dokumen disusun dan ditinjau oleh guru</p>`;
+      ? generatedQuestions.map((item, i) => `<tr><td>${i + 1}</td><td>${esc(item.answer || "")}</td><td>${item.rubric ? brLines(item.rubric) : "—"}</td><td>${esc(item.score)}</td><td>${esc(item.explanation || "")}</td></tr>`).join("")
+      : Array.from({length: count}, (_, i) => `<tr><td>${i + 1}</td><td>[Isi kunci]</td><td>[Pedoman penskoran]</td><td>[Skor]</td><td>[Tuliskan pembahasan]</td></tr>`).join("");
+    const categoryRows = [["Baru Berkembang", "Pendampingan intensif dan pembelajaran ulang konsep dasar"], ["Layak", "Penguatan melalui latihan terbimbing"], ["Cakap", "Lanjut ke tujuan berikutnya dengan latihan penerapan"], ["Mahir", "Pengayaan dan tantangan yang lebih kompleks"]]
+      .map(([name, action]) => `<tr><th scope="row">${name}</th><td>[… – …]</td><td>${action}</td></tr>`).join("");
+    const keyPage = includeKey ? `<div style="page-break-before:always"></div>
+<h2>PERANGKAT PENILAIAN (UNTUK GURU)</h2>
+<p class="rg-doc-small">${generatedQuestions ? "Kisi-kisi, kunci, pedoman penskoran, dan pembahasan merupakan draf AI; guru wajib memeriksa kembali sebelum digunakan." : "Lengkapi kisi-kisi, kunci, pedoman penskoran, dan pembahasan setelah butir soal selesai ditinjau."}</p>
+<h3 class="rg-mod-h3">1. Kisi-kisi Soal</h3>
+<table class="rg-mod-table"><thead><tr><th style="width:44px">No.</th><th>Indikator soal / tujuan pembelajaran yang diukur</th><th style="width:70px">Level</th><th style="width:110px">Bentuk</th><th style="width:52px">Skor</th></tr></thead><tbody>${blueprintRows}</tbody></table>
+<h3 class="rg-mod-h3">2. Kunci Jawaban, Pedoman Penskoran, dan Pembahasan</h3>
+<table class="rg-mod-table"><thead><tr><th style="width:44px">No.</th><th style="width:105px">Kunci / jawaban</th><th>Pedoman penskoran</th><th style="width:52px">Skor</th><th>Pembahasan dan umpan balik</th></tr></thead><tbody>${keyRows}</tbody></table>
+<h3 class="rg-mod-h3">3. Pengolahan Nilai</h3>
+${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>${maxScore === null ? "[Jumlahkan skor seluruh butir]" : maxScore}</p>`], ["Rumus nilai", "<p>Nilai = (skor perolehan ÷ skor maksimal) × 100</p>"], ["Kriteria ketercapaian", "<p>[Tetapkan sesuai tujuan pembelajaran dan kesepakatan satuan pendidikan]</p>"], ["Catatan", `<p>${esc(kindNote)}</p>`]])}
+<table class="rg-mod-table"><thead><tr><th>Kategori capaian</th><th>Rentang nilai (ditetapkan guru)</th><th>Tindak lanjut</th></tr></thead><tbody>${categoryRows}</tbody></table>` : "";
+    return `<h1>NASKAH SOAL ${esc((get("subject") || "MATA PELAJARAN").toUpperCase())}</h1><p class="rg-doc-subtitle">${fallback(school)}${school ? "<br>" : ""}Tahun Pelajaran: [Isi tahun pelajaran]</p>${metaTable([["Mata Pelajaran", get("subject") || "Mata Pelajaran"],["Jenis Asesmen", kindLabel],["Kelas / Semester", `${get("className") || "…"} / ${get("semester") || "…"}`],["Materi", get("topic")],["Dimensi Profil Lulusan", get("dimensions")],["Nama", "........................................................"],["Hari / Tanggal", "........................................................"],["Alokasi Waktu", "........................................................"]])}${section("Capaian Pembelajaran (CP)", paragraphs(get("cp")))}${section("Tujuan Pembelajaran (TP)", paragraphs(get("mainObjective")))}${section("Tujuan Pembelajaran Khusus (TPK) / Tujuan yang Diukur", paragraphs(get("objective")))}${section("Petunjuk Pengerjaan", paragraphs(get("instruction")))}<h2>SOAL (${esc(typeLabel.toUpperCase())})</h2>${blocks}${keyPage}<p class="rg-doc-small" style="margin-top:24px;text-align:center">MathSMP · Dokumen disusun dan ditinjau oleh guru</p>`;
   }
 
   function buildModuleDocument() {
-    const rows = [["Satuan Pendidikan", get("school")], ["Penyusun", get("teacher")], ["Mata Pelajaran", get("subject") || "Mata Pelajaran"], ["Fase / Kelas", `${get("phase") || "…"} / ${get("className") || "…"}`], ["Semester", get("semester")], ["Materi", get("topic")], ["Alokasi Waktu", get("allocation")], ["Dimensi Profil Lulusan", get("dimensions")]];
-    return `<h1>MODUL AJAR</h1><p class="rg-doc-subtitle">${fallback(get("subject") || "Mata Pelajaran")} · Fase ${fallback(get("phase"))}</p>${metaTable(rows)}${section("A. Capaian Pembelajaran (CP)", paragraphs(get("cp")))}${section("B. Tujuan Pembelajaran (TP)", paragraphs(get("mainObjective")))}${section("C. Tujuan Pembelajaran Khusus (TPK)", paragraphs(get("objective")))}${section("D. Kompetensi Awal", paragraphs(get("prior")))}${section("E. Pemahaman Bermakna", paragraphs(get("understanding")))}${section("F. Pertanyaan Pemantik", paragraphs(get("trigger")))}${section("G. Model dan Pendekatan Pembelajaran", paragraphs(get("model")))}${section("H. Langkah-Langkah Pembelajaran", `<h3>1. Kegiatan Pendahuluan</h3>${paragraphs(get("opening"))}<h3>2. Kegiatan Inti</h3>${paragraphs(get("core"))}<h3>3. Kegiatan Penutup</h3>${paragraphs(get("closing"))}`)}${section("I. Asesmen", paragraphs(get("assessment")))}${section("J. Diferensiasi dan Tindak Lanjut", paragraphs(get("differentiation")))}${section("K. Refleksi", paragraphs(get("reflection")))}<p class="rg-doc-small" style="margin-top:25px">Catatan: gunakan CP resmi sesuai mata pelajaran dan fase. Jika CP tidak tercantum dalam ATP yang dipilih, isi dari dokumen rujukan yang berlaku.</p>`;
+    const subject = get("subject") || "Mata Pelajaran";
+    const opening = activityTable("Kegiatan Awal", get("opening"));
+    const core = activityTable("Kegiatan Inti", get("core"));
+    const closing = activityTable("Kegiatan Penutup", get("closing"));
+    const parts = [opening.minutes, core.minutes, closing.minutes];
+    const total = parts.every(value => value !== null) ? parts.reduce((sum, value) => sum + value, 0) : null;
+    const allocation = get("allocation");
+    const timeNote = total === null ? "" : `<p class="rg-doc-small">Jumlah waktu seluruh kegiatan: <strong>${total} menit</strong>${allocation ? ` (alokasi waktu: ${esc(allocation)})` : ""}.</p>`;
+    const idRow = (labelA, valueA, labelB, valueB) => `<tr><th scope="row">${esc(labelA)}</th><td>${fallback(valueA)}</td><th scope="row">${esc(labelB)}</th><td>${fallback(valueB)}</td></tr>`;
+    const identity = `<table class="rg-mod-table rg-mod-id"><tbody>${idRow("Satuan Pendidikan", get("school"), "Mata Pelajaran", subject)}${idRow("Penyusun", get("teacher"), "Fase / Kelas", `${get("phase") || "…"} / ${get("className") || "…"}`)}${idRow("Semester", get("semester"), "Alokasi Waktu", allocation)}<tr><th scope="row">Materi</th><td colspan="3">${fallback(get("topic"))}</td></tr></tbody></table>`;
+
+    const banner = `<table class="rg-mod-banner"><tbody><tr><td><div class="rg-mod-kicker">PEMBELAJARAN MENDALAM · BERKESADARAN · BERMAKNA · MENGGEMBIRAKAN</div><h1>MODUL AJAR</h1><p>${esc(subject)} · Fase ${esc(get("phase") || "…")} · Kelas ${esc(get("className") || "…")}</p></td></tr></tbody></table>`;
+
+    const identification = modSection("A. Identifikasi", kvTable([["Kesiapan, minat, dan kebutuhan belajar murid", cellList(get("prior"))]], ["Komponen", "Uraian"]) + dimensionTable());
+    const design = modSection("B. Desain Pembelajaran", kvTable([
+      ["Capaian Pembelajaran (CP)", cellList(get("cp"))],
+      ["Tujuan Pembelajaran (TP)", cellList(get("mainObjective"))],
+      ["Tujuan Pembelajaran Khusus (TPK)", cellList(get("objective"))],
+      ["Pemahaman Bermakna", cellList(get("understanding"))],
+      ["Pertanyaan Pemantik", cellList(get("trigger"))],
+      ["Praktik Pedagogis", cellList(get("model"))],
+      ["Kemitraan Pembelajaran", cellList(get("partnership"))],
+      ["Lingkungan Pembelajaran", cellList(get("environment"))],
+      ["Pemanfaatan Digital", cellList(get("digital"))],
+      ["Sumber dan Media Belajar", cellList(get("resources"))]
+    ], ["Komponen", "Uraian"]));
+    const experience = modSection("C. Pengalaman Belajar (Langkah-Langkah Pembelajaran)", `<p class="rg-doc-small">Urutan pengalaman belajar: <strong>Memahami → Mengaplikasi → Merefleksi</strong>. Prinsip yang diwujudkan: <strong>Berkesadaran</strong>, <strong>Bermakna</strong>, <strong>Menggembirakan</strong>.</p>${opening.html}${core.html}${closing.html}${timeNote}`);
+    const assessment = modSection("D. Asesmen", `${kvTable([
+      ["Asesmen Awal (di awal pembelajaran)", cellList(get("assessmentInitial"))],
+      ["Asesmen Formatif (selama proses)", cellList(get("assessmentFormative"))],
+      ["Asesmen Sumatif", cellList(get("assessmentSummative"))]
+    ], ["Jenis asesmen", "Teknik, instrumen, dan kriteria ketercapaian"])}<h3 class="rg-mod-h3">Rubrik Penilaian</h3>${rubricTable(get("rubric"))}<p class="rg-doc-small">Asesmen formatif digunakan untuk umpan balik dan tidak dipakai langsung sebagai nilai rapor.</p>`);
+    const support = modSection("E. Diferensiasi, Remedial, dan Pengayaan", kvTable([["Dukungan belajar", cellList(get("differentiation"))]]));
+    const reflection = modSection("F. Refleksi", kvTable([["Refleksi guru dan murid", cellList(get("reflection"))]]));
+
+    return `${banner}${identity}${identification}${design}${experience}${assessment}${support}${reflection}${signatureBlock()}<p class="rg-doc-small rg-mod-foot">Catatan: gunakan CP resmi sesuai mata pelajaran dan fase. Draf ini perlu ditinjau guru sebelum digunakan di kelas.</p>`;
   }
 
   function buildLKPDDocument() {
@@ -296,7 +429,7 @@
   function validateAIResult(result) {
     if (!result || typeof result !== "object") throw new Error("Hasil AI tidak lengkap.");
     if (type === "modul") {
-      const required = ["prior", "understanding", "trigger", "model", "opening", "core", "closing", "assessment", "differentiation", "reflection"];
+      const required = Object.keys(window.MathSMPGemini.schemaFor("modul").properties);
       const missing = required.filter(key => typeof result[key] !== "string" || !result[key].trim());
       if (missing.length) throw new Error(`Hasil modul belum lengkap pada bagian: ${missing.join(", ")}. Silakan generate ulang.`);
       return result;
@@ -333,13 +466,19 @@
       } else {
         item.options = [];
       }
+      const level = String(item.level || "").trim().toUpperCase().match(/^C([1-6])/);
+      item.level = level ? `C${level[1]}` : "";
+      item.indicator = typeof item.indicator === "string" ? item.indicator.trim() : "";
+      const score = Number.parseInt(item.score, 10);
+      item.score = Number.isFinite(score) && score > 0 ? score : ({ pg: 1, isian: 2, uraian: 4 }[item.type] || 1);
+      item.rubric = typeof item.rubric === "string" ? item.rubric.trim() : "";
     });
     return result;
   }
 
   function applyAIResult(result) {
     if (type === "modul") {
-      ["prior", "understanding", "trigger", "model", "opening", "core", "closing", "assessment", "differentiation", "reflection"].forEach(key => setFieldValue(key, result[key]));
+      Object.keys(window.MathSMPGemini.schemaFor("modul").properties).forEach(key => setFieldValue(key, result[key]));
       // CP sengaja tidak disentuh: workbook ATP sumber tidak menyediakan kolom CP.
     } else if (type === "lkpd") {
       ["materials", "stimulus", "instructions", "activity", "reflection"].forEach(key => setFieldValue(key, result[key]));
@@ -368,12 +507,27 @@
       button.disabled = true;
       button.textContent = mode === "revise" ? "AI sedang merevisi…" : "AI sedang menyusun…";
     }
-    const previousText = mode === "revise" ? (preview.querySelector(".rg-document")?.innerText || "").slice(0, 24000) : "";
+    let previousText = "";
+    if (mode === "revise") {
+      // Blok tanda tangan tidak dikirim ke AI.
+      const signNodes = Array.from(preview.querySelectorAll(".rg-sign"));
+      const previous = signNodes.map(node => node.style.display);
+      signNodes.forEach(node => { node.style.display = "none"; });
+      const docNode = preview.querySelector(".rg-document");
+      previousText = typeof docNode?.innerText === "string" ? docNode.innerText : "";
+      if (!previousText && docNode) {
+        const copy = docNode.cloneNode(true);
+        copy.querySelectorAll(".rg-sign").forEach(node => node.remove());
+        previousText = copy.textContent || "";
+      }
+      previousText = previousText.slice(0, 24000);
+      signNodes.forEach((node, index) => { node.style.display = previous[index]; });
+    }
     try {
       const data = collectFormData();
       const prompt = window.MathSMPGemini.buildPrompt(type, data, mode, previousText, aiRevisionPrompt?.value || "");
       const result = await window.MathSMPGemini.generate(prompt, window.MathSMPGemini.schemaFor(type), {
-        maxOutputTokens: type === "soal" ? 12000 : 9000,
+        maxOutputTokens: type === "soal" || type === "modul" ? 12000 : 9000,
         timeoutMs: 180000
       });
       const checked = validateAIResult(result);
@@ -395,7 +549,7 @@
     if (!documentNode) return;
     const title = documentNode.querySelector("h1")?.textContent || "Dokumen MathSMP";
     const bodyHTML = documentNode.innerHTML;
-    const style = `body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.5;color:#17233b}h1{text-align:center;font-size:16pt;color:#14294d}h2{font-size:12pt;color:#14294d;margin-top:18px}h3{font-size:11pt;margin-top:13px}table{border-collapse:collapse;width:100%;margin:7px 0}td,th{border:1px solid #9aa8ba;padding:6px;vertical-align:top;text-align:left}th{background:#eef2f8}.rg-doc-meta{border:0}.rg-doc-meta td{border:0;padding:3px 5px}.rg-doc-subtitle{text-align:center}.rg-doc-question{margin:12px 0}.rg-doc-options{margin-left:24px}.rg-doc-answer-space{height:45px;border-bottom:1px dotted #999}`;
+    const style = `body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.5;color:#17233b}h1{text-align:center;font-size:16pt;color:#14294d}h2{font-size:12pt;color:#14294d;margin-top:18px}h3{font-size:11pt;margin-top:13px}table{border-collapse:collapse;width:100%;margin:7px 0}td,th{border:1px solid #9aa8ba;padding:6px;vertical-align:top;text-align:left}th{background:#eef2f8}.rg-doc-meta{border:0}.rg-doc-meta td{border:0;padding:3px 5px}.rg-doc-subtitle{text-align:center}.rg-doc-question{margin:12px 0}.rg-doc-options{margin-left:24px}.rg-doc-answer-space{height:45px;border-bottom:1px dotted #999}.rg-mod-banner{border:0;background:#14294d}.rg-mod-banner td{border:0;background:#14294d;color:#ffffff;padding:14px 18px}.rg-mod-banner h1{color:#ffffff;margin:4px 0}.rg-mod-banner p{color:#dbe6f7;margin:2px 0;text-align:center}.rg-mod-kicker{color:#9fc0ff;font-size:8.5pt;text-align:center;letter-spacing:1px}.rg-mod-table th{background:#e6eefb;color:#14294d}.rg-mod-table thead th{background:#1f4fa3;color:#ffffff}.rg-mod-time{width:80px;text-align:center}.rg-mod-chip{background:#e6eefb;color:#1f4fa3;font-weight:bold;font-size:9pt}.rg-mod-total td{background:#f3f6fb;font-weight:bold}.rg-sign,.rg-sign td{border:0}.rg-sign td{width:50%;text-align:center;padding:4px}.rg-sign p{margin:0}`;
     const file = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>${style}</style></head><body>${bodyHTML}</body></html>`;
     const blob = new Blob(["\ufeff", file], {type: "application/msword;charset=utf-8"});
     const url = URL.createObjectURL(blob);
