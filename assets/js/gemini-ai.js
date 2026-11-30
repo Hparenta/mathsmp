@@ -694,12 +694,27 @@
     }
     if (generatorType === "lkpd") {
       return objectSchema({
-        materials: stringProperty("Alat, bahan, media, dan sumber belajar."),
-        stimulus: stringProperty("Stimulus kontekstual yang memadai, termasuk data atau situasi yang diperlukan untuk menjawab tugas."),
-        instructions: stringProperty("Petunjuk pengerjaan yang jelas untuk peserta didik SMP."),
-        activity: stringProperty("Langkah kegiatan berurutan; satu langkah per baris."),
-        tasks: { type: "array", items: stringProperty("Pertanyaan atau tugas LKPD yang dapat dikerjakan berdasarkan stimulus dan tujuan." ) },
-        reflection: stringProperty("Pertanyaan refleksi peserta didik.")
+        title: stringProperty("Judul LKPD yang menarik dan kontekstual, maksimal 12 kata."),
+        studentGoal: stringProperty("Tujuan belajar dalam bahasa murid, diawali 'Aku dapat ...'. Satu tujuan per baris, 2 sampai 4 baris."),
+        moduleLink: stringProperty("Keterkaitan dengan modul ajar: pengalaman belajar (Memahami, Mengaplikasi, Merefleksi) dan fase sintaks model yang didukung LKPD ini, satu sampai dua kalimat."),
+        materials: stringProperty("Alat, bahan, media, dan sumber belajar. Satu butir per baris."),
+        stimulus: stringProperty("Stimulus kontekstual yang memadai (situasi, data, teks, atau tabel) agar tugas dapat dijawab. Boleh beberapa paragraf pendek."),
+        illustrations: {
+          type: "array",
+          description: "Nol sampai dua ilustrasi SVG sederhana yang benar-benar membantu memahami stimulus atau tugas. Kosongkan array bila gambar tidak diperlukan.",
+          items: objectSchema({
+            caption: stringProperty("Keterangan gambar satu kalimat, misalnya 'Gambar 1. Denah kebun Pak Yohanes'."),
+            svg: stringProperty("Kode SVG utuh: <svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 240\">...</svg>. Hanya bentuk dasar, tanpa skrip dan tanpa gambar eksternal.")
+          })
+        },
+        instructions: stringProperty("Petunjuk pengerjaan yang jelas untuk murid SMP. Satu butir per baris."),
+        activity: stringProperty("Langkah kegiatan berurutan, satu langkah per baris dengan format '[Label pengalaman atau fase sintaks] perintah kepada murid', misalnya '[Memahami] Amati gambar 1 dan tuliskan dua hal yang kamu temukan.'"),
+        tasks: { type: "array", items: stringProperty("Satu tugas atau pertanyaan yang dapat dikerjakan. Boleh diawali label '[Memahami]', '[Mengaplikasi]', atau '[Merefleksi]'.") },
+        challenge: stringProperty("Tantangan pengayaan opsional yang lebih menuntut penalaran, satu sampai dua kalimat. Boleh kosong."),
+        selfAssessment: stringProperty("Penilaian diri murid: pernyataan 'Aku ...' yang dapat dijawab belum, mulai, atau sudah. Satu pernyataan per baris, 3 sampai 5 baris."),
+        rubric: stringProperty("Rubrik asesmen formatif 4 level. Satu kriteria per baris dengan format 'Kriteria | Baru berkembang | Layak | Cakap | Mahir'. Tanpa baris judul."),
+        reflection: stringProperty("Pertanyaan refleksi murid. Satu pertanyaan per baris."),
+        answerKey: stringProperty("Kunci jawaban dan pedoman jawaban untuk guru, satu baris per tugas, berformat 'Nomor. jawaban atau ciri jawaban yang diharapkan'. Hanya untuk guru.")
       });
     }
     return objectSchema({
@@ -777,10 +792,22 @@
       const fields = ["materials", "stimulus", "instructions", "activity", "reflection"];
       const current = Object.fromEntries(fields.map(key => [key, data[key] || ""]));
       const taskCount = Math.max(1, Math.min(20, Number.parseInt(data.taskCount, 10) || 5));
+      const moduleText = String(data.moduleContext || "").trim();
       const modeText = mode === "revise"
-        ? `TUGAS REVISI: Revisi LKPD sesuai instruksi: ${revision}. Pertahankan isi dokumen yang masih relevan. Kembalikan semua field dan tepat ${taskCount} tugas.\nDOKUMEN SAAT INI:\n${previousText}`
-        : `TUGAS: Buat LKPD siap pakai, bukan template kosong. Buat stimulus mandiri yang cukup, petunjuk yang jelas, langkah kegiatan aktif dan kolaboratif, serta tepat ${taskCount} pertanyaan/tugas yang meningkat dari pemahaman ke penalaran/penerapan sesuai mata pelajaran.`;
-      return `${common}\n\nJENIS DOKUMEN: LKPD ${subject.toUpperCase()} UNTUK SMP/MTs.\nKONTEKS ATP DAN FORMULIR:\n${JSON.stringify(context, null, 2)}\nBENTUK KERJA: ${data.grouping || "Individu"}.\nBENTUK RESPONS: ${data.taskType || "Jawaban singkat"}.\nJUMLAH TUGAS: ${taskCount}.\nISIAN SAAT INI:\n${JSON.stringify(current, null, 2)}\n\n${modeText}\n\nSYARAT KHUSUS:\n- Setiap tugas harus dapat dikerjakan berdasarkan stimulus, data, sumber, dan materi yang disediakan.\n- Pastikan stimulus dan instruksi cocok dengan karakteristik mata pelajaran; jangan memakai konteks hitungan jika tidak relevan.\n- Gunakan situasi nyata yang dekat dengan peserta didik tanpa memaksakan konteks lokal.\n- Jangan menampilkan kunci jawaban pada lembar siswa.\n- Kembalikan materials, stimulus, instructions, activity, tasks, reflection. Activity berupa satu string dengan tiap langkah pada baris baru; tasks berupa array tepat ${taskCount} elemen.`;
+        ? `TUGAS REVISI: Revisi LKPD sesuai instruksi: ${revision}. Pertahankan isi yang masih baik, tetap patuhi seluruh PEDOMAN di bawah, dan kembalikan semua field serta tepat ${taskCount} tugas.\nDOKUMEN SAAT INI:\n${previousText}`
+        : `TUGAS: Buat LKPD yang menarik, modern, dan siap pakai, bukan template kosong. Murid harus aktif menemukan dan membangun pemahaman sendiri melalui stimulus, aktivitas, dan tugas bertahap, bukan sekadar menjawab soal.`;
+      const guide = [
+        "PEDOMAN LKPD PEMBELAJARAN MENDALAM (selaras Panduan Pembelajaran dan Asesmen Kemendikdasmen dan modul ajar guru):",
+        "1. SINKRON DENGAN MODUL AJAR. " + (moduleText ? "Guru memberikan ringkasan modul ajar di bawah. LKPD wajib memakai TP/TPK, model dan sintaks, pertanyaan pemantik, konteks, dan kriteria asesmen yang sama; jangan membuat tujuan atau konteks baru yang bertentangan. Urutan langkah LKPD harus mengikuti fase sintaks pada modul, dan field moduleLink menyebut fase atau pengalaman yang didukung." : "Tidak ada ringkasan modul. Gunakan TP/TPK yang diberikan, dan tentukan kegiatan sebagai bagian dari rangkaian Memahami, Mengaplikasi, Merefleksi. Field moduleLink menyebut bagian rangkaian itu."),
+        "2. TIGA PRINSIP. Berkesadaran: murid tahu tujuan belajar (studentGoal bahasa murid), ada penilaian diri, dan merefleksikan belajarnya. Bermakna: stimulus dan tugas berasal dari situasi nyata yang dekat dengan murid dan dapat dipakai di luar kelas. Menggembirakan: judul menarik, tantangan terjangkau, kolaborasi, pilihan, atau permainan edukatif, dan umpan balik yang menyemangati.",
+        "3. TIGA PENGALAMAN BELAJAR berurutan dalam activity dan tasks. Memahami: mengamati stimulus, menemukan pola atau konsep, menjawab pertanyaan pemantik. Mengaplikasi: menerapkan pada masalah atau karya kontekstual. Merefleksi: menilai proses dan hasil, serta merencanakan tindak lanjut. Tugas meningkat bertahap dari pemahaman ke penerapan lalu penalaran; tiap tugas diberi label pengalaman di awal kalimat dalam kurung siku. Murid menemukan konsep melalui kegiatan; jangan memberi rumus atau jawaban jadi sebelum murid mencoba.",
+        "4. DIMENSI PROFIL LULUSAN (keimanan dan ketakwaan kepada Tuhan YME, kewargaan, penalaran kritis, kreativitas, kolaborasi, kemandirian, kesehatan, komunikasi): rancang kegiatan yang memunculkan dimensi yang dipilih guru dan masukkan dalam rubrik; jangan memakai istilah 'Profil Pelajar Pancasila'.",
+        "5. ASESMEN FORMATIF (PPA): LKPD adalah asesmen formatif berisiko rendah, bukan nilai rapor. Sediakan penilaian diri (selfAssessment), rubrik empat level Baru berkembang, Layak, Cakap, Mahir dengan deskripsi spesifik dan dapat diamati, serta kunci atau pedoman jawaban untuk guru (answerKey) yang tidak ditampilkan pada lembar murid. Rumusan bebas bias dan inklusif.",
+        "6. ILUSTRASI. Buat 0 sampai 2 ilustrasi SVG hanya bila gambar membantu pemahaman, misalnya denah, diagram, bangun datar atau ruang, grafik sederhana, alur proses, atau skema. Syarat: viewBox '0 0 400 240'; hanya elemen svg, g, rect, circle, ellipse, line, polyline, polygon, path, text, tspan, defs, linearGradient, stop; tanpa skrip, tanpa image, tanpa tautan eksternal, tanpa atribut on*; label teks berbahasa Indonesia dan berukuran 12 sampai 16; warna lembut dan kontras cukup (biru #1f4fa3, hijau #2f8f5b, oranye #e08a1e, abu #64748b, latar #f4f8ff); proporsi, sudut, dan ukuran harus konsisten dengan angka pada stimulus dan tugas; jangan menampilkan jawaban pada gambar; ukuran kode di bawah 3500 karakter per gambar. Rujuk gambar dalam stimulus atau tugas ('lihat Gambar 1'). Jika gambar tidak diperlukan, kembalikan illustrations sebagai array kosong.",
+        "7. KETENTUAN PENULISAN. Sapa murid dengan 'kamu', gunakan kata 'murid' bila perlu, kalimat pendek dan jelas. Setiap tugas harus dapat dikerjakan hanya dari stimulus, gambar, data, dan materi yang disediakan dalam waktu alokasi. Sediakan petunjuk bertahap (hint) lewat langkah kegiatan bila tugas sulit. Jangan mengarang CP resmi atau sumber.",
+        "8. FORMAT. Semua field string, butir dipisahkan baris baru tanpa Markdown, nomor, atau simbol daftar di awal baris. Format activity dan rubric seperti pada deskripsi skema. Tanda '|' hanya sebagai pemisah kolom rubrik. Isi semua field; challenge boleh string kosong; illustrations boleh array kosong."
+      ].join("\n");
+      return `${common}\n\nJENIS DOKUMEN: LKPD ${subject.toUpperCase()} UNTUK SMP/MTs BERPENDEKATAN PEMBELAJARAN MENDALAM.\nKONTEKS ATP DAN FORMULIR:\n${JSON.stringify(context, null, 2)}\nBENTUK KERJA: ${data.grouping || "Individu"}.\nBENTUK RESPONS: ${data.taskType || "Jawaban singkat"}.\nJUMLAH TUGAS: ${taskCount}.\n${moduleText ? "RINGKASAN MODUL AJAR YANG HARUS DISINKRONKAN:\n" + moduleText.slice(0, 6000) + "\n" : ""}ISIAN SAAT INI:\n${JSON.stringify(current, null, 2)}\n\n${modeText}\n\n${guide}\n\nSYARAT KHUSUS:\n- tasks berupa array tepat ${taskCount} elemen.\n- Jangan menampilkan kunci jawaban pada tugas, stimulus, atau gambar.\n- Pastikan konsep sesuai mata pelajaran ${subject}.`;
     }
 
     const requestedCount = Math.max(1, Math.min(40, Number.parseInt(data.questionCount, 10) || 10));

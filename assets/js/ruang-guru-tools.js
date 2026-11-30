@@ -208,15 +208,91 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     return `${banner}${identity}${identification}${design}${experience}${assessment}${support}${reflection}${signatureBlock()}<p class="rg-doc-small rg-mod-foot">Catatan: gunakan CP resmi sesuai mata pelajaran dan fase. Draf ini perlu ditinjau guru sebelum digunakan di kelas.</p>`;
   }
 
+  /* ---------- Ilustrasi SVG: sanitasi ketat ---------- */
+  const SVG_TAGS = new Set(["svg", "g", "rect", "circle", "ellipse", "line", "polyline", "polygon", "path", "text", "tspan", "defs", "lineargradient", "stop", "title", "desc"]);
+  const SVG_ATTRS = new Set(["viewbox", "xmlns", "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry", "width", "height", "d", "points", "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "opacity", "fill-opacity", "stroke-opacity", "transform", "text-anchor", "dominant-baseline", "font-size", "font-weight", "font-family", "font-style", "id", "offset", "stop-color", "stop-opacity", "gradientunits", "x1", "dx", "dy", "letter-spacing"]);
+  function sanitizeSvg(markup) {
+    try {
+      const doc = new DOMParser().parseFromString(String(markup || "").trim(), "image/svg+xml");
+      const root = doc.documentElement;
+      if (!root || root.nodeName.toLowerCase() !== "svg" || doc.querySelector("parsererror")) return "";
+      const walk = node => {
+        Array.from(node.children).forEach(child => {
+          if (!SVG_TAGS.has(child.localName.toLowerCase())) { child.remove(); return; }
+          Array.from(child.attributes).forEach(attr => {
+            const name = attr.name.toLowerCase();
+            if (!SVG_ATTRS.has(name) || /url\s*\(\s*(?!#)|javascript:|data:|https?:|@import/i.test(attr.value)) child.removeAttribute(attr.name);
+          });
+          walk(child);
+        });
+      };
+      walk(root);
+      Array.from(root.attributes).forEach(attr => { if (!SVG_ATTRS.has(attr.name.toLowerCase())) root.removeAttribute(attr.name); });
+      root.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      if (!root.getAttribute("viewBox")) root.setAttribute("viewBox", "0 0 400 240");
+      root.removeAttribute("width");
+      root.removeAttribute("height");
+      root.setAttribute("role", "img");
+      const out = new XMLSerializer().serializeToString(root);
+      return out.length > 12000 ? "" : out;
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function figureBlock(item, index) {
+    return `<figure class="rg-figure"><div class="rg-figure-art">${item.svg}</div><figcaption>${esc(item.caption || `Gambar ${index + 1}`)}</figcaption></figure>`;
+  }
+
+  function lkpdTaskLabel(text) {
+    const chip = String(text || "").match(/^\[([^\]]{2,60})\]\s*/);
+    return chip ? { chip: chip[1], text: text.slice(chip[0].length) } : { chip: "", text };
+  }
+
   function buildLKPDDocument() {
+    const ai = aiContent && typeof aiContent === "object" ? aiContent : null;
     const taskCount = Math.max(1, Math.min(20, Number.parseInt(get("taskCount"), 10) || 5));
     const taskType = get("taskType") || "Jawaban singkat";
-    const generatedTasks = Array.isArray(aiContent?.tasks) ? aiContent.tasks : null;
-    const tasks = generatedTasks
-      ? generatedTasks.map((task, i) => `<tr><td style="width:38px">${i + 1}</td><td>${esc(task)}</td><td>[Ruang jawaban peserta didik]</td></tr>`).join("")
-      : Array.from({length: taskCount}, (_, i) => `<tr><td style="width:38px">${i + 1}</td><td>[Tuliskan pertanyaan atau tugas ${i + 1}]</td><td>[Ruang jawaban peserta didik]</td></tr>`).join("");
-    const steps = get("activity") ? `<ol>${get("activity").split(/\n+/).map(x => x.trim()).filter(Boolean).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : '<p class="rg-output-empty">[Tambahkan langkah kegiatan, satu langkah per baris]</p>';
-    return `<h1>LEMBAR KERJA PESERTA DIDIK (LKPD)</h1><p class="rg-doc-subtitle">${fallback(get("subject") || "Mata Pelajaran")} · ${fallback(get("topic"))}</p>${metaTable([["Satuan Pendidikan", get("school")], ["Nama Guru", get("teacher")], ["Kelas / Semester", `${get("className") || "…"} / ${get("semester") || "…"}`], ["Alokasi Waktu", get("allocation")], ["Bentuk Kerja", get("grouping")], ["Dimensi Profil Lulusan", get("dimensions")]])}${section("A. Capaian Pembelajaran (CP)", paragraphs(get("cp")))}${section("B. Acuan Tujuan Pembelajaran (TP)", paragraphs(get("mainObjective")))}${section("C. Tujuan Kegiatan / Tujuan Pembelajaran Khusus (TPK)", paragraphs(get("objective")))}${section("D. Alat, Bahan, dan Sumber Belajar", paragraphs(get("materials")))}${section("E. Informasi / Stimulus", paragraphs(get("stimulus")))}${section("F. Petunjuk Pengerjaan", paragraphs(get("instructions")))}${section("G. Langkah Kegiatan", steps)}${section("H. Tugas dan Pertanyaan", `<p class="rg-doc-small">Bentuk respons: ${esc(taskType)}</p><table><thead><tr><th>No.</th><th>Tugas / Pertanyaan</th><th>Jawaban / Hasil Kerja</th></tr></thead><tbody>${tasks}</tbody></table>`)}${section("I. Kesimpulan", '<p>[Tuliskan kesimpulan berdasarkan hasil kegiatan.]</p><div class="rg-doc-answer-space"></div>')}${section("J. Refleksi Peserta Didik", paragraphs(get("reflection")))}<p class="rg-doc-small" style="margin-top:25px">MathSMP · Lembar kerja dapat disesuaikan dengan kebutuhan pembelajaran</p>`;
+    const subject = get("subject") || "Mata Pelajaran";
+    const taskHeight = { "Jawaban singkat": 54, "Uraian / penjelasan": 110, "Tabel pengamatan": 130, Campuran: 90 }[taskType] || 80;
+    const tasks = ai && Array.isArray(ai.tasks) ? ai.tasks : Array.from({length: taskCount}, (_, i) => `[Tuliskan pertanyaan atau tugas ${i + 1}]`);
+    const taskRows = tasks.map((task, i) => {
+      const item = lkpdTaskLabel(task);
+      return `<tr><td class="rg-lk-no">${i + 1}</td><td>${item.chip ? `<span class="rg-mod-chip">${esc(item.chip)}</span> ` : ""}${esc(item.text)}</td><td class="rg-lk-answer" style="height:${taskHeight}px">&nbsp;</td></tr>`;
+    }).join("");
+
+    const goals = lines(ai?.studentGoal || get("objective")).map(stripBullet);
+    const goalBox = `<div class="rg-lk-goal"><strong>🎯 Tujuanku hari ini</strong>${goals.length ? `<ul>${goals.map(item => `<li>${esc(item)}</li>`).join("")}</ul>` : emptyNote}</div>`;
+    const title = ai?.title || get("topic") || "Lembar Kerja Murid";
+    const banner = `<table class="rg-mod-banner rg-lk-banner"><tbody><tr><td><div class="rg-mod-kicker">LKPD · PEMBELAJARAN MENDALAM · MEMAHAMI → MENGAPLIKASI → MEREFLEKSI</div><h1>${esc(title)}</h1><p>${esc(subject)} · Kelas ${esc(get("className") || "…")} · Semester ${esc(get("semester") || "…")}</p></td></tr></tbody></table>`;
+    const idRow = (a, b, c, d) => `<tr><th scope="row">${a}</th><td>${b}</td><th scope="row">${c}</th><td>${d}</td></tr>`;
+    const dots = "…………………………………";
+    const identity = `<table class="rg-mod-table rg-mod-id"><tbody>${idRow("Nama / Kelompok", dots, "Kelas", esc(get("className") || dots))}${idRow("Hari / Tanggal", dots, "Alokasi Waktu", fallback(get("allocation")))}${idRow("Materi", fallback(get("topic")), "Bentuk Kerja", fallback(get("grouping")))}</tbody></table>`;
+
+    const figures = ai && Array.isArray(ai.illustrations) ? ai.illustrations.filter(item => item && item.svg) : [];
+    const figureHtml = figures.map(figureBlock).join("");
+    const stimulus = `${cellList(ai?.stimulus || get("stimulus"))}${figureHtml}`;
+
+    const stepRows = lines(get("activity")).map((line, i) => {
+      const chip = line.match(/^\[([^\]]{2,80})\]\s*/);
+      const text = stripBullet(chip ? line.slice(chip[0].length) : line);
+      return `<tr><td class="rg-lk-no">${i + 1}</td><td>${chip ? `<span class="rg-mod-chip">${esc(chip[1])}</span> ` : ""}${esc(text)}</td></tr>`;
+    }).join("");
+    const steps = stepRows ? `<table class="rg-mod-table rg-mod-steps"><thead><tr><th class="rg-lk-no">No.</th><th>Langkah kegiatan</th></tr></thead><tbody>${stepRows}</tbody></table>` : emptyNote;
+
+    const assessLines = lines(ai?.selfAssessment || "Aku memahami tujuan belajar hari ini\nAku dapat menjelaskan hasil kerjaku kepada teman\nAku ikut berperan dalam kerja kelompok").map(stripBullet);
+    const selfTable = `<table class="rg-mod-table rg-lk-self"><thead><tr><th>Pernyataan penilaian diri</th><th class="rg-lk-tick">Belum</th><th class="rg-lk-tick">Mulai</th><th class="rg-lk-tick">Sudah</th></tr></thead><tbody>${assessLines.map(item => `<tr><td>${esc(item)}</td><td class="rg-lk-tick">☐</td><td class="rg-lk-tick">☐</td><td class="rg-lk-tick">☐</td></tr>`).join("")}</tbody></table>`;
+
+    const challenge = ai?.challenge && ai.challenge.trim() ? modSection("Tantangan Pengayaan ⭐", `<div class="rg-lk-challenge">${cellList(ai.challenge)}<div class="rg-doc-answer-space"></div></div>`) : "";
+    const reflectRows = lines(get("reflection")).map(stripBullet);
+    const reflection = `<ol class="rg-lk-reflect">${(reflectRows.length ? reflectRows : ["Apa yang paling kupahami hari ini?", "Bagian mana yang masih membingungkan?"]).map(item => `<li>${esc(item)}<div class="rg-doc-answer-space"></div></li>`).join("")}</ol>`;
+
+    const link = ai?.moduleLink ? `<p class="rg-doc-small">Keterkaitan dengan modul ajar: ${esc(ai.moduleLink)}</p>` : "";
+    const teacherKey = ai && (ai.answerKey || ai.rubric) ? `<div style="page-break-before:always"></div><h2>CATATAN UNTUK GURU</h2><p class="rg-doc-small">Halaman ini tidak dibagikan kepada murid. Periksa kembali kunci dan rubrik sebelum digunakan.</p>
+<h3 class="rg-mod-h3">Kunci / Pedoman Jawaban</h3>${kvTable(lines(ai.answerKey).map((line, i) => { const m = line.match(/^(\d+)[.)]\s*(.*)$/); return [`Tugas ${m ? m[1] : i + 1}`, `<p>${esc(m ? m[2] : line)}</p>`]; }).concat(lines(ai.answerKey).length ? [] : [["Kunci", emptyNote]]), ["Nomor", "Jawaban yang diharapkan"])}
+<h3 class="rg-mod-h3">Rubrik Asesmen Formatif</h3>${rubricTable(ai.rubric)}<p class="rg-doc-small">LKPD merupakan asesmen formatif untuk umpan balik dan tidak dipakai langsung sebagai nilai rapor.</p>` : "";
+
+    return `${banner}${identity}${link}${goalBox}${modSection("A. Stimulus dan Informasi", stimulus)}${modSection("B. Alat, Bahan, dan Sumber Belajar", cellList(get("materials")))}${modSection("C. Petunjuk Pengerjaan", cellList(get("instructions")))}${modSection("D. Langkah Kegiatan", steps)}${modSection("E. Tugas dan Pertanyaan", `<p class="rg-doc-small">Bentuk respons: ${esc(taskType)}</p><table class="rg-mod-table rg-lk-tasks"><thead><tr><th class="rg-lk-no">No.</th><th>Tugas / Pertanyaan</th><th class="rg-lk-ans-h">Jawaban / Hasil Kerja</th></tr></thead><tbody>${taskRows}</tbody></table>`)}${challenge}${modSection("F. Refleksi dan Penilaian Diri", `${selfTable}${reflection}`)}${teacherKey}<p class="rg-doc-small rg-mod-foot">MathSMP · LKPD dapat disesuaikan dengan kebutuhan pembelajaran</p>`;
   }
 
   function setupAtpReference() {
@@ -400,6 +476,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     preview.className = "rg-document-wrap";
     preview.innerHTML = `<article class="rg-document" contenteditable="true" spellcheck="true" aria-label="Dokumen hasil generator. Klik teks untuk menyunting.">${markup}</article>`;
     enableActions(true);
+    if (type === "modul") saveModuleSummary();
     if (aiReviseButton) aiReviseButton.disabled = false;
     if (message) showToast(message);
     if (window.innerWidth < 900) preview.scrollIntoView({behavior: "smooth", block: "start"});
@@ -426,6 +503,34 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     if (node && typeof value === "string") node.value = value;
   }
 
+  /* ---------- Sinkronisasi modul ajar → LKPD ---------- */
+  const MODULE_STORE = "mathsmp_last_modul";
+  function saveModuleSummary() {
+    try {
+      const keys = ["subject", "className", "semester", "topic", "cp", "mainObjective", "objective", "dimensions", "allocation", "model", "trigger", "understanding", "dimensionPlan", "core", "assessmentFormative", "rubric"];
+      const summary = {};
+      keys.forEach(key => { summary[key] = get(key); });
+      window.localStorage.setItem(MODULE_STORE, JSON.stringify(summary));
+    } catch (error) { /* penyimpanan boleh gagal */ }
+  }
+  function moduleSummaryText(m) {
+    const part = (label, value) => (value ? `${label}: ${value}` : "");
+    return [part("Materi", m.topic), part("Tujuan Pembelajaran (TP)", m.mainObjective), part("TPK", m.objective), part("Dimensi Profil Lulusan", m.dimensions), part("Praktik pedagogis / model dan sintaks", m.model), part("Pemahaman bermakna", m.understanding), part("Pertanyaan pemantik", m.trigger), part("Penguatan dimensi", m.dimensionPlan), part("Kegiatan inti pada modul", m.core), part("Asesmen formatif", m.assessmentFormative), part("Rubrik", m.rubric)].filter(Boolean).join("\n");
+  }
+  function loadModuleIntoForm() {
+    let m = null;
+    try { m = JSON.parse(window.localStorage.getItem(MODULE_STORE) || "null"); } catch (error) { m = null; }
+    if (!m || !m.topic) {
+      showToast("Belum ada modul ajar yang tersimpan di browser ini. Buat modul ajar terlebih dahulu, atau tempel ringkasan modul secara manual.");
+      return;
+    }
+    ["subject", "className", "semester", "topic", "cp", "mainObjective", "objective", "dimensions"].forEach(key => { if (m[key]) setFieldValue(key, m[key]); });
+    setFieldValue("moduleContext", moduleSummaryText(m));
+    showToast("Ringkasan modul ajar dimuat. LKPD akan disinkronkan dengan modul tersebut.");
+  }
+  const loadModuleButton = document.getElementById("loadModul");
+  if (loadModuleButton) loadModuleButton.addEventListener("click", loadModuleIntoForm);
+
   function validateAIResult(result) {
     if (!result || typeof result !== "object") throw new Error("Hasil AI tidak lengkap.");
     if (type === "modul") {
@@ -436,9 +541,13 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     }
     if (type === "lkpd") {
       const expected = Math.max(1, Math.min(20, Number.parseInt(get("taskCount"), 10) || 5));
-      const fields = ["materials", "stimulus", "instructions", "activity", "reflection"];
+      const fields = ["materials", "stimulus", "instructions", "activity", "reflection", "studentGoal", "rubric", "answerKey"];
       const missing = fields.filter(key => typeof result[key] !== "string" || !result[key].trim());
-      if (missing.length) throw new Error(`Hasil LKPD belum lengkap pada bagian: ${missing.join(", ")}.`);
+      if (missing.length) throw new Error(`Hasil LKPD belum lengkap pada bagian: ${missing.join(", ")}. Silakan generate ulang.`);
+      ["title", "moduleLink", "challenge", "selfAssessment"].forEach(key => { if (typeof result[key] !== "string") result[key] = ""; });
+      result.illustrations = (Array.isArray(result.illustrations) ? result.illustrations : []).slice(0, 2)
+        .map(item => ({ caption: String(item?.caption || "").trim(), svg: sanitizeSvg(item?.svg) }))
+        .filter(item => item.svg);
       if (!Array.isArray(result.tasks) || result.tasks.length !== expected || result.tasks.some(task => typeof task !== "string" || !task.trim())) {
         throw new Error(`AI harus menghasilkan tepat ${expected} tugas LKPD. Hasil belum sesuai; silakan generate ulang.`);
       }
@@ -527,7 +636,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
       const data = collectFormData();
       const prompt = window.MathSMPGemini.buildPrompt(type, data, mode, previousText, aiRevisionPrompt?.value || "");
       const result = await window.MathSMPGemini.generate(prompt, window.MathSMPGemini.schemaFor(type), {
-        maxOutputTokens: type === "soal" || type === "modul" ? 12000 : 9000,
+        maxOutputTokens: 12000,
         timeoutMs: 180000
       });
       const checked = validateAIResult(result);
@@ -544,14 +653,59 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     }
   }
 
-  function downloadWord() {
+  function svgToPngDataUrl(svgNode) {
+    return new Promise(resolve => {
+      try {
+        const clone = svgNode.cloneNode(true);
+        clone.setAttribute("width", "800");
+        clone.setAttribute("height", "480");
+        const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const image = new Image();
+        image.onload = () => {
+          try {
+            const canvas = document.createElement("canvas");
+            canvas.width = 800;
+            canvas.height = 480;
+            const context = canvas.getContext("2d");
+            context.fillStyle = "#ffffff";
+            context.fillRect(0, 0, 800, 480);
+            context.drawImage(image, 0, 0, 800, 480);
+            URL.revokeObjectURL(url);
+            resolve(canvas.toDataURL("image/png"));
+          } catch (error) { URL.revokeObjectURL(url); resolve(""); }
+        };
+        image.onerror = () => { URL.revokeObjectURL(url); resolve(""); };
+        image.src = url;
+      } catch (error) { resolve(""); }
+    });
+  }
+
+  async function downloadWord() {
     const documentNode = preview.querySelector(".rg-document");
     if (!documentNode) return;
     const title = documentNode.querySelector("h1")?.textContent || "Dokumen MathSMP";
-    const bodyHTML = documentNode.innerHTML;
-    const style = `body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.5;color:#17233b}h1{text-align:center;font-size:16pt;color:#14294d}h2{font-size:12pt;color:#14294d;margin-top:18px}h3{font-size:11pt;margin-top:13px}table{border-collapse:collapse;width:100%;margin:7px 0}td,th{border:1px solid #9aa8ba;padding:6px;vertical-align:top;text-align:left}th{background:#eef2f8}.rg-doc-meta{border:0}.rg-doc-meta td{border:0;padding:3px 5px}.rg-doc-subtitle{text-align:center}.rg-doc-question{margin:12px 0}.rg-doc-options{margin-left:24px}.rg-doc-answer-space{height:45px;border-bottom:1px dotted #999}.rg-mod-banner{border:0;background:#14294d}.rg-mod-banner td{border:0;background:#14294d;color:#ffffff;padding:14px 18px}.rg-mod-banner h1{color:#ffffff;margin:4px 0}.rg-mod-banner p{color:#dbe6f7;margin:2px 0;text-align:center}.rg-mod-kicker{color:#9fc0ff;font-size:8.5pt;text-align:center;letter-spacing:1px}.rg-mod-table th{background:#e6eefb;color:#14294d}.rg-mod-table thead th{background:#1f4fa3;color:#ffffff}.rg-mod-time{width:80px;text-align:center}.rg-mod-chip{background:#e6eefb;color:#1f4fa3;font-weight:bold;font-size:9pt}.rg-mod-total td{background:#f3f6fb;font-weight:bold}.rg-sign,.rg-sign td{border:0}.rg-sign td{width:50%;text-align:center;padding:4px}.rg-sign p{margin:0}`;
+    const copy = documentNode.cloneNode(true);
+    // Word tidak menampilkan SVG inline, jadi gambar diubah menjadi PNG.
+    const originals = Array.from(documentNode.querySelectorAll(".rg-figure-art svg"));
+    const targets = Array.from(copy.querySelectorAll(".rg-figure-art svg"));
+    for (let i = 0; i < targets.length; i += 1) {
+      const png = originals[i] ? await svgToPngDataUrl(originals[i]) : "";
+      if (png) {
+        const img = document.createElement("img");
+        img.src = png;
+        img.width = 420;
+        img.height = 252;
+        img.alt = "Ilustrasi";
+        targets[i].replaceWith(img);
+      } else {
+        targets[i].remove();
+      }
+    }
+    const bodyHTML = copy.innerHTML;
+    const style = `body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.5;color:#17233b}h1{text-align:center;font-size:16pt;color:#14294d}h2{font-size:12pt;color:#14294d;margin-top:18px}h3{font-size:11pt;margin-top:13px}table{border-collapse:collapse;width:100%;margin:7px 0}td,th{border:1px solid #9aa8ba;padding:6px;vertical-align:top;text-align:left}th{background:#eef2f8}.rg-doc-meta{border:0}.rg-doc-meta td{border:0;padding:3px 5px}.rg-doc-subtitle{text-align:center}.rg-doc-question{margin:12px 0}.rg-doc-options{margin-left:24px}.rg-doc-answer-space{height:45px;border-bottom:1px dotted #999}.rg-mod-banner{border:0;background:#14294d}.rg-mod-banner td{border:0;background:#14294d;color:#ffffff;padding:14px 18px}.rg-mod-banner h1{color:#ffffff;margin:4px 0}.rg-mod-banner p{color:#dbe6f7;margin:2px 0;text-align:center}.rg-mod-kicker{color:#9fc0ff;font-size:8.5pt;text-align:center;letter-spacing:1px}.rg-mod-table th{background:#e6eefb;color:#14294d}.rg-mod-table thead th{background:#1f4fa3;color:#ffffff}.rg-mod-time{width:80px;text-align:center}.rg-mod-chip{background:#e6eefb;color:#1f4fa3;font-weight:bold;font-size:9pt}.rg-mod-total td{background:#f3f6fb;font-weight:bold}.rg-sign,.rg-sign td{border:0}.rg-sign td{width:50%;text-align:center;padding:4px}.rg-sign p{margin:0}.rg-lk-goal{border:1px solid #9bd3b4;background:#effaf3;padding:8px 12px;margin:10px 0}.rg-lk-challenge{border:1px solid #f1c27d;background:#fff7e9;padding:8px 12px}.rg-lk-no,.rg-lk-tick{width:44px;text-align:center}.rg-figure{text-align:center;margin:10px 0}.rg-figure figcaption{font-size:9pt;color:#40516b}`;
     const file = `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>${esc(title)}</title><style>${style}</style></head><body>${bodyHTML}</body></html>`;
-    const blob = new Blob(["\ufeff", file], {type: "application/msword;charset=utf-8"});
+    const blob = new Blob(["﻿", file], {type: "application/msword;charset=utf-8"});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
@@ -560,7 +714,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1200);
-    showToast("Dokumen Word-compatible berhasil diunduh.");
+    showToast(targets.length ? "Dokumen Word diunduh. Jika gambar tidak tampil di Word, gunakan Cetak / PDF." : "Dokumen Word-compatible berhasil diunduh.");
   }
 
   async function copyDocumentText() {
