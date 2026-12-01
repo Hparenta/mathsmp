@@ -56,6 +56,22 @@
   const kvTable = (rows, head) => `<table class="rg-mod-table rg-mod-kv">${head ? `<thead><tr><th>${esc(head[0])}</th><th>${esc(head[1])}</th></tr></thead>` : ""}<tbody>${rows.map(([label, html]) => `<tr><th scope="row">${esc(label)}</th><td>${html}</td></tr>`).join("")}</tbody></table>`;
   const modSection = (title, content) => `<section class="rg-doc-section rg-mod-section"><h2>${esc(title)}</h2>${content}</section>`;
 
+  // Memecah uraian kegiatan menjadi bagian 'Guru:', 'Murid:', dan 'Bukti belajar:' agar mudah dibaca.
+  const SEGMENT_MARK = /(?:^|\s)(Guru|Murid|Bukti belajar):\s*/g;
+  function segmentHtml(text) {
+    const marks = [...text.matchAll(SEGMENT_MARK)];
+    if (!marks.length) return esc(text);
+    const parts = [];
+    const lead = text.slice(0, marks[0].index).trim();
+    if (lead) parts.push(`<div class="rg-mod-seg">${esc(lead)}</div>`);
+    marks.forEach((mark, i) => {
+      const start = mark.index + mark[0].length;
+      const end = i + 1 < marks.length ? marks[i + 1].index : text.length;
+      parts.push(`<div class="rg-mod-seg"><strong>${esc(mark[1])}:</strong> ${esc(text.slice(start, end).trim())}</div>`);
+    });
+    return parts.join("");
+  }
+
   function activityTable(label, value) {
     const rows = lines(value).map(line => {
       const bar = line.indexOf("|");
@@ -69,7 +85,7 @@
     const parsed = rows.map(row => row.time.match(/^(\d+)\s*(?:menit|mnt)?$/i));
     const minutes = rows.length && parsed.every(Boolean) ? parsed.reduce((sum, match) => sum + Number.parseInt(match[1], 10), 0) : null;
     const body = rows.length
-      ? rows.map(row => `<tr><td class="rg-mod-time">${row.time ? esc(row.time) : "—"}</td><td>${row.chip ? `<span class="rg-mod-chip">${esc(row.chip)}</span> ` : ""}${esc(row.text)}</td></tr>`).join("")
+      ? rows.map(row => `<tr><td class="rg-mod-time">${row.time ? esc(row.time) : "—"}</td><td>${row.chip ? `<div class="rg-mod-seg"><span class="rg-mod-chip">${esc(row.chip)}</span></div>` : ""}${segmentHtml(row.text)}</td></tr>`).join("")
       : `<tr><td class="rg-mod-time">—</td><td><span class="rg-output-empty">[Belum diisi — klik untuk melengkapi]</span></td></tr>`;
     const total = minutes === null ? "" : `<tr class="rg-mod-total"><td>Jumlah</td><td>${minutes} menit</td></tr>`;
     return {
