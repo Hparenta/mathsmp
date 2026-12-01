@@ -138,6 +138,7 @@
 .rg-document .rg-mod-total td{background:#eef3fb!important;font-weight:700;text-align:right}
 .rg-document .rg-mod-total td:first-child{text-align:center}
 .rg-mod-chip{display:inline-block;background:#e3ecfb;color:#1f4fa3;border-radius:999px;padding:1px 9px;font-size:8.5pt;font-weight:700;margin-right:4px}
+.rg-mod-seg{margin:0 0 5px}.rg-mod-seg:last-child{margin-bottom:0}.rg-mod-seg strong{color:#1f4fa3}
 .rg-mod-list{margin:0;padding-left:18px}.rg-mod-list li{margin:2px 0}
 .rg-document .rg-mod-table p{margin:0}
 .rg-document .rg-mod-section h2{border-left:5px solid #1f4fa3;padding:2px 0 2px 10px;margin:22px 0 6px;font-size:13pt}
