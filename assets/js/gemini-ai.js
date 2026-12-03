@@ -717,6 +717,42 @@
         answerKey: stringProperty("Kunci jawaban dan pedoman jawaban untuk guru, satu baris per tugas, berformat 'Nomor. jawaban atau ciri jawaban yang diharapkan'. Hanya untuk guru.")
       });
     }
+    if (generatorType === "iktp") {
+      return objectSchema({
+        dimensionPlan: stringProperty("Penguatan Dimensi Profil Lulusan. Satu dimensi per baris dengan format 'Nama dimensi | wujud perilaku yang dapat diamati pada pembelajaran materi ini'."),
+        iktp: {
+          type: "array",
+          items: objectSchema({
+            indicator: stringProperty("Rumusan satu IKTP diawali 'Murid dapat ...' atau 'Murid mampu ...' dengan satu kata kerja operasional yang dapat diamati atau diukur, spesifik pada konteks materi."),
+            meeting: { type: "integer", description: "Nomor pertemuan tempat IKTP ini dicapai, dari 1 sampai jumlah pertemuan; urut naik sesuai nomor IKTP." },
+            level: { type: "string", enum: ["C1", "C2", "C3", "C4", "C5", "C6"], description: "Level kognitif Taksonomi Bloom revisi yang dituntut IKTP." },
+            complexity: { type: "string", enum: ["Dasar", "Menengah", "Tinggi"], description: "Tingkat kompleksitas IKTP; menentukan ambang rentang nilai KKTP." },
+            evidence: stringProperty("Bukti belajar dan teknik asesmen yang dipakai untuk memeriksa IKTP ini, satu kalimat pendek.")
+          })
+        },
+        pg: {
+          type: "array",
+          items: objectSchema({
+            question: stringProperty("Soal pilihan ganda sumatif yang lengkap dan mandiri, termasuk stimulus atau data yang diperlukan."),
+            options: { type: "array", items: stringProperty("Satu pilihan jawaban; harus tepat empat pilihan.") },
+            answer: stringProperty("Kunci jawaban berupa satu huruf A, B, C, atau D."),
+            iktpRefs: stringProperty("Nomor IKTP yang diukur butir ini, dipisahkan koma, misalnya '1' atau '2, 3'."),
+            explanation: stringProperty("Pembahasan singkat dan miskonsepsi yang diwakili pengecoh.")
+          })
+        },
+        essay: {
+          type: "array",
+          items: objectSchema({
+            question: stringProperty("Soal uraian sumatif yang lengkap dan mandiri, termasuk stimulus atau data yang diperlukan."),
+            answer: stringProperty("Jawaban akhir atau pokok jawaban yang dinilai."),
+            rubric: stringProperty("Pedoman penskoran: satu kriteria per baris beserta skornya, dengan format 'kriteria = skor'."),
+            score: { type: "integer", description: "Skor maksimal butir uraian (3 sampai 6), sama dengan jumlah skor pada rubric." },
+            iktpRefs: stringProperty("Nomor IKTP yang diukur butir ini, dipisahkan koma, misalnya '3' atau '4, 5, 6'.")
+          })
+        },
+        followUp: stringProperty("Tindak lanjut berdasarkan kategori capaian, tepat empat baris dengan format 'Kategori | tindak lanjut konkret' untuk Baru Berkembang, Layak, Cakap, dan Mahir.")
+      });
+    }
     return objectSchema({
       questions: {
         type: "array",
@@ -810,6 +846,34 @@
         "8. FORMAT. Semua field string, butir dipisahkan baris baru tanpa Markdown, nomor, atau simbol daftar di awal baris. Format activity dan rubric seperti pada deskripsi skema. Tanda '|' hanya sebagai pemisah kolom rubrik. Isi semua field; challenge boleh string kosong; illustrations boleh array kosong."
       ].join("\n");
       return `${common}\n\nJENIS DOKUMEN: LKPD ${subject.toUpperCase()} UNTUK SMP/MTs BERPENDEKATAN PEMBELAJARAN MENDALAM.\nKONTEKS ATP DAN FORMULIR:\n${JSON.stringify(context, null, 2)}\nBENTUK KERJA: ${data.grouping || "Individu"}.\nBENTUK RESPONS: ${data.taskType || "Jawaban singkat"}.\nJUMLAH TUGAS: ${taskCount}.\n${moduleText ? "RINGKASAN MODUL AJAR YANG HARUS DISINKRONKAN:\n" + moduleText.slice(0, 6000) + "\n" : ""}ISIAN SAAT INI:\n${JSON.stringify(current, null, 2)}\n\n${modeText}\n\n${guide}\n\nSYARAT KHUSUS:\n- tasks berupa array tepat ${taskCount} elemen.\n- Jangan menampilkan kunci jawaban pada tugas, stimulus, atau gambar.\n- Pastikan konsep sesuai mata pelajaran ${subject}.`;
+    }
+
+    if (generatorType === "iktp") {
+      const bounded = (value, min, max, fallbackValue) => {
+        const number = Number.parseInt(value, 10);
+        return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallbackValue;
+      };
+      const iktpCount = bounded(data.iktpCount, 3, 10, 6);
+      const meetings = bounded(data.meetings, 1, 10, 2);
+      const jpPerMeeting = bounded(data.jpPerMeeting, 1, 6, 2);
+      const pgCount = bounded(data.pgCount, 0, 10, 3);
+      const essayCount = bounded(data.essayCount, 0, 10, 3);
+      const modeText = mode === "revise"
+        ? `TUGAS REVISI: Perbaiki dokumen IKTP dan KKTP sesuai instruksi berikut: ${revision}. Pertahankan bagian yang sudah baik, tetap patuhi seluruh PEDOMAN di bawah, pertahankan jumlah IKTP, butir PG, dan butir uraian, dan kembalikan semua field lengkap agar dokumen dapat dibangun ulang.\nDOKUMEN SAAT INI:\n${previousText}`
+        : `TUGAS: Susun draf IKTP (Indikator Ketercapaian Tujuan Pembelajaran), data kompleksitas untuk KKTP (Kriteria Ketercapaian Tujuan Pembelajaran), dan instrumen asesmen sumatif yang siap ditinjau guru. Semua bagian harus substantif, spesifik pada materi, dan selaras satu sama lain.`;
+      const guide = [
+        "PEDOMAN IKTP DAN KKTP (selaras Panduan Pembelajaran dan Asesmen Kemendikdasmen):",
+        `1. IKTP. IKTP menjabarkan TPK menjadi indikator yang teramati dan terukur, disusun dari yang sederhana ke yang kompleks. Buat TEPAT ${iktpCount} IKTP. Setiap IKTP diawali 'Murid dapat ...' atau 'Murid mampu ...' dengan SATU kata kerja operasional (misalnya menentukan, menggambar, membandingkan, menjelaskan, menyelesaikan, menganalisis) dan menyebut objek serta konteks materi yang spesifik. Jangan menyalin TPK mentah-mentah, jangan membuat dua kemampuan berbeda dalam satu IKTP, dan jangan memakai kata kerja tidak terukur seperti 'memahami' atau 'mengetahui'. Rumusan IKTP harus tercakup dalam TP dan TPK yang diberikan guru.`,
+        `2. SEBARAN PERTEMUAN. Materi dipelajari dalam ${meetings} pertemuan dengan alokasi ${jpPerMeeting} JP per pertemuan (1 JP = 40 menit). Isi field meeting dengan nomor pertemuan 1 sampai ${meetings}. Nomor pertemuan tidak boleh menurun sesuai urutan IKTP, setiap pertemuan memuat sedikitnya satu IKTP, dan jumlah IKTP per pertemuan harus wajar untuk ${jpPerMeeting} JP.`,
+        "3. LEVEL DAN KOMPLEKSITAS. Isi level C1 sampai C6 sesuai tuntutan berpikir pada kata kerja IKTP. Isi complexity dengan Dasar (prosedur atau konsep tunggal), Menengah (menghubungkan beberapa konsep atau langkah), atau Tinggi (menerapkan pada masalah kontekstual, menalar, atau mengevaluasi). Variasikan kompleksitas; IKTP yang berada di akhir rangkaian umumnya Menengah atau Tinggi. Rentang nilai KKTP akan ditetapkan otomatis dari kompleksitas ini, jadi pilih dengan cermat. Jangan menulis rentang angka KKTP sendiri.",
+        `4. INSTRUMEN SUMATIF. Buat TEPAT ${pgCount} soal pilihan ganda dan TEPAT ${essayCount} soal uraian. Setiap IKTP wajib diukur oleh sedikitnya satu butir; bila jumlah butir lebih sedikit daripada jumlah IKTP, buat butir yang memetakan lebih dari satu IKTP secara wajar (misalnya satu soal uraian bertahap yang mencakup beberapa IKTP). Isi iktpRefs dengan nomor IKTP yang benar-benar diukur butir itu, dipisahkan koma (misalnya '2, 3'). Stimulus soal harus lengkap dan mandiri: data, tabel, atau deskripsi gambar ditulis isinya sehingga soal dapat dijawab hanya dari informasi yang diberikan. Variasikan level kognitif dan jangan mengulang soal yang sama dengan angka berbeda.`,
+        "5. KAIDAH BUTIR. Pilihan ganda: tepat empat opsi (A sampai D) yang homogen, panjang relatif seimbang, pengecoh berasal dari miskonsepsi yang umum, opsi angka diurutkan, tanpa 'semua jawaban benar' atau 'semua jawaban salah', dan kunci tersebar merata pada A, B, C, D. Uraian: skor 3 sampai 6 sesuai jumlah langkah; rubric berisi satu kriteria per baris berformat 'kriteria = skor' dan jumlah skornya sama dengan field score. Bahasa baku, bebas bias SARA, gender, status ekonomi, dan wilayah; tanpa data pribadi murid.",
+        "6. DIMENSI PROFIL LULUSAN ada delapan: keimanan dan ketakwaan kepada Tuhan YME, kewargaan, penalaran kritis, kreativitas, kolaborasi, kemandirian, kesehatan, dan komunikasi. Gunakan dimensi yang dipilih guru pada konteks; jika kosong, pilih 2 sampai 3 yang paling relevan. Pada dimensionPlan, jelaskan wujud perilaku yang dapat diamati untuk tiap dimensi dan jangan mengklaim semua dimensi. Jangan memakai istilah 'Profil Pelajar Pancasila'.",
+        "7. KATEGORI CAPAIAN dan TINDAK LANJUT. Asesmen sumatif membandingkan capaian murid dengan kriteria ketercapaian tujuan pembelajaran. Kategori capaian empat level: Baru Berkembang, Layak, Cakap, Mahir. Field followUp memuat tepat empat baris 'Kategori | tindak lanjut' yang konkret dan dapat dilakukan guru (pendampingan, penguatan, penerapan lanjut, pengayaan), tanpa memberi label yang merendahkan murid.",
+        "8. KETENTUAN PENULISAN. Gunakan istilah 'murid'. Utamakan konteks kehidupan sehari-hari murid dan lingkungan sekitar sekolah; bila nama satuan pendidikan atau arahan tambahan menunjukkan daerah tertentu, gunakan komoditas, pasar, kerajinan, tempat, dan budaya khas daerah itu dengan angka yang masuk akal. Kerjakan ulang setiap perhitungan secara mandiri sebelum menetapkan kunci dan pedoman penskoran. Jangan mengarang CP resmi, nomor regulasi, atau kutipan sumber.",
+        `9. FORMAT KELUARAN. Semua field berupa string kecuali iktp, pg, dan essay yang berupa array objek. Jangan memakai Markdown, nomor, atau simbol daftar pada awal baris. Tanda '|' hanya boleh dipakai sebagai pemisah kolom pada dimensionPlan dan followUp. Array iktp harus tepat ${iktpCount} elemen, array pg tepat ${pgCount} elemen, dan array essay tepat ${essayCount} elemen. Bila jumlah suatu array 0, kembalikan array kosong.`
+      ].join("\n");
+      return `${common}\n\nJENIS DOKUMEN: IKTP DAN KKTP ${subject.toUpperCase()} UNTUK SMP/MTs BERPENDEKATAN PEMBELAJARAN MENDALAM.\nKONTEKS ATP DAN FORMULIR:\n${JSON.stringify(context, null, 2)}\nJUMLAH IKTP: ${iktpCount}.\nJUMLAH PERTEMUAN: ${meetings} (${jpPerMeeting} JP per pertemuan).\nINSTRUMEN SUMATIF: ${pgCount} pilihan ganda dan ${essayCount} uraian.\n\n${modeText}\n\n${guide}`;
     }
 
     const requestedCount = Math.max(1, Math.min(40, Number.parseInt(data.questionCount, 10) || 10));

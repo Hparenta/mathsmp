@@ -11,13 +11,14 @@ MathSMP/
 │   ├── materi/                # Halaman materi kelas VII–IX
 │   ├── latihan/               # Latihan soal dan kuis harian
 │   ├── tka/                   # Portal, bank soal, dan tryout TKA
-│   └── ruang-guru/            # ATP dan tiga generator guru
+│   └── ruang-guru/            # ATP, arsip dokumen perangkat, dan empat generator guru
 ├── assets/
 │   ├── css/                   # Seluruh stylesheet
 │   ├── js/                    # Mesin aplikasi dan integrasi AI (Gemini, Groq, OpenRouter)
 │   └── pdf/matematika/        # Modul/bahan PDF
 ├── data/
 │   ├── atp/matematika/        # Data ATP dan workbook sumber
+│   ├── perangkat/             # Arsip dokumen perangkat (IKTP/KKTP, RPM, LKPD, soal) dan daftarnya
 │   └── bank-soal/
 │       ├── kuis-harian/matematika/
 │       └── tka/matematika/    # Bank TKA terpisah dari kuis harian
@@ -51,9 +52,10 @@ Kunci tidak disimpan di file proyek. Secara default kunci disimpan selama sesi t
 
 Daftar model dan kuota gratis dapat berubah. Jika model bawaan berhenti gratis, ubah daftar `PROVIDERS` di `assets/js/gemini-ai.js` atau ketik Model ID baru langsung pada kolom "Model ID" di panel. Periksa kuota, harga, dan ketentuan privasi terbaru di situs resmi penyedia. Hindari mengirim data pribadi atau data sensitif peserta didik.
 
-## Data ATP dan bank soal
+## Data ATP, dokumen perangkat, dan bank soal
 
 - ATP Matematika tersedia di `data/atp/matematika/`.
+- Dokumen perangkat yang diterbitkan pengelola (IKTP dan KKTP, RPM atau modul ajar, LKPD, soal) disimpan di `data/perangkat/` dan didaftarkan di `data/perangkat/perangkat-data.js`. Halaman `pages/ruang-guru/perangkat.html` menampilkannya bersama ATP. Cara menambah dokumen ada di `data/perangkat/README.md`.
 - Bank kuis harian berada di `data/bank-soal/kuis-harian/matematika/`.
 - Bank TKA berada di `data/bank-soal/tka/matematika/` dan tidak dicampur dengan bank kuis harian.
 - File soal tetap berupa JavaScript agar bisa dibaca oleh halaman statis. Edit dengan hati-hati dan uji setelah perubahan.

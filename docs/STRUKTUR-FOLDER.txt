@@ -6,7 +6,7 @@ Folder halaman:
 - pages/materi: halaman materi kelas VII, VIII, IX.
 - pages/latihan: latihan soal dan kuis harian.
 - pages/tka: portal TKA, katalog bank TKA, dan tryout TKA.
-- pages/ruang-guru: katalog ATP, dashboard guru, generator soal, modul ajar, dan LKPD.
+- pages/ruang-guru: katalog ATP, arsip dokumen perangkat, dashboard guru, generator soal, modul ajar, LKPD, dan IKTP/KKTP.
 
 Folder aset:
 - assets/css: semua file CSS.
@@ -15,6 +15,7 @@ Folder aset:
 
 Folder data:
 - data/atp/matematika: data JavaScript dan workbook ATP.
+- data/perangkat: berkas dokumen perangkat per kategori (iktp-kktp, rpm, lkpd, soal, lainnya) dan daftar perangkat-data.js.
 - data/bank-soal/kuis-harian/matematika: bank kuis reguler.
 - data/bank-soal/tka/matematika: bank soal khusus TKA.
 
