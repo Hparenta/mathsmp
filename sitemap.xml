@@ -79,6 +79,18 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://hparentaedu.web.id/pages/ruang-guru/generator-iktp.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://hparentaedu.web.id/pages/ruang-guru/perangkat.html</loc>
+    <lastmod>2026-12-03</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://hparentaedu.web.id/pages/profil/tentang-saya.html</loc>
     <lastmod>2026-11-23</lastmod>
     <changefreq>yearly</changefreq>
