@@ -54,7 +54,7 @@ Daftar model dan kuota gratis dapat berubah. Jika model bawaan berhenti gratis, 
 
 ## Data ATP, dokumen perangkat, dan bank soal
 
-- ATP Matematika tersedia di `data/atp/matematika/`.
+- ATP utama Matematika (v9: TP, IKTP, KKTP, pengalaman belajar) ada di `data/atp/matematika/`. `atp-data.js` dibuat otomatis dari workbook dengan `python3 tools/konversi_atp_xlsx.py SUMBER.xlsx data/atp/matematika/atp-data.js`; untuk versi baru, ganti workbook publik (tanpa nama dan NIP penandatangan) lalu jalankan skrip itu.
 - Dokumen perangkat yang diterbitkan pengelola (IKTP dan KKTP, RPM atau modul ajar, LKPD, soal) disimpan di `data/perangkat/` dan didaftarkan di `data/perangkat/perangkat-data.js`. Halaman `pages/ruang-guru/perangkat.html` menampilkannya bersama ATP. Cara menambah dokumen ada di `data/perangkat/README.md`.
 - Bank kuis harian berada di `data/bank-soal/kuis-harian/matematika/`.
 - Bank TKA berada di `data/bank-soal/tka/matematika/` dan tidak dicampur dengan bank kuis harian.

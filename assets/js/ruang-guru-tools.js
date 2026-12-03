@@ -16,6 +16,8 @@
   let aiContent = null;
 
   const atpSelect = document.getElementById("atpReference");
+  // Data TP terpilih dari ATP (IKTP, KKTP, asesmen) untuk konteks AI.
+  let atpSelection = null;
   const atpRecords = Array.isArray(window.daftarATP) ? window.daftarATP : [];
   const get = id => {
     const node = document.getElementById(id);
@@ -182,28 +184,73 @@
 <h3 class="rg-mod-h3">3. Pengolahan Nilai</h3>
 ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>${maxScore === null ? "[Jumlahkan skor seluruh butir]" : maxScore}</p>`], ["Rumus nilai", "<p>Nilai = (skor perolehan ÷ skor maksimal) × 100</p>"], ["Kriteria ketercapaian", "<p>[Tetapkan sesuai tujuan pembelajaran dan kesepakatan satuan pendidikan]</p>"], ["Catatan", `<p>${esc(kindNote)}</p>`]])}
 <table class="rg-mod-table"><thead><tr><th>Kategori capaian</th><th>Rentang nilai (ditetapkan guru)</th><th>Tindak lanjut</th></tr></thead><tbody>${categoryRows}</tbody></table>` : "";
-    return `<h1>NASKAH SOAL ${esc((get("subject") || "MATA PELAJARAN").toUpperCase())}</h1><p class="rg-doc-subtitle">${fallback(school)}${school ? "<br>" : ""}Tahun Pelajaran: [Isi tahun pelajaran]</p>${metaTable([["Mata Pelajaran", get("subject") || "Mata Pelajaran"],["Jenis Asesmen", kindLabel],["Kelas / Semester", `${get("className") || "…"} / ${get("semester") || "…"}`],["Materi", get("topic")],["Dimensi Profil Lulusan", get("dimensions")],["Nama", "........................................................"],["Hari / Tanggal", "........................................................"],["Alokasi Waktu", "........................................................"]])}${section("Capaian Pembelajaran (CP)", paragraphs(get("cp")))}${section("Tujuan Pembelajaran (TP)", paragraphs(get("mainObjective")))}${section("Tujuan Pembelajaran Khusus (TPK) / Tujuan yang Diukur", paragraphs(get("objective")))}${section("Petunjuk Pengerjaan", paragraphs(get("instruction")))}<h2>SOAL (${esc(typeLabel.toUpperCase())})</h2>${blocks}${keyPage}<p class="rg-doc-small" style="margin-top:24px;text-align:center">MathSMP · Dokumen disusun dan ditinjau oleh guru</p>`;
+    return `<h1>NASKAH SOAL ${esc((get("subject") || "MATA PELAJARAN").toUpperCase())}</h1><p class="rg-doc-subtitle">${fallback(school)}${school ? "<br>" : ""}Tahun Pelajaran: [Isi tahun pelajaran]</p>${metaTable([["Mata Pelajaran", get("subject") || "Mata Pelajaran"],["Jenis Asesmen", kindLabel],["Kelas / Semester", `${get("className") || "…"} / ${get("semester") || "…"}`],["Materi", get("topic")],["Dimensi Profil Lulusan", get("dimensions")],["Nama", "........................................................"],["Hari / Tanggal", "........................................................"],["Alokasi Waktu", "........................................................"]])}${section("Capaian Pembelajaran (CP)", paragraphs(get("cp")))}${section("Tujuan Pembelajaran (TP)", paragraphs(get("mainObjective")))}${section("IKTP / Tujuan yang Diukur", paragraphs(get("objective")))}${section("Petunjuk Pengerjaan", paragraphs(get("instruction")))}<h2>SOAL (${esc(typeLabel.toUpperCase())})</h2>${blocks}${keyPage}<p class="rg-doc-small" style="margin-top:24px;text-align:center">MathSMP · Dokumen disusun dan ditinjau oleh guru</p>`;
+  }
+
+  /* ---------- Modul ajar: beberapa pertemuan ---------- */
+  const MEETING_MAX = 8;
+  const meetingTotal = () => boundedInt(get("meetings"), 1, MEETING_MAX, 1);
+  const jpPerMeetingValue = () => boundedInt(get("jpPerMeeting"), 1, 6, 2);
+  const iktpList = () => lines(get("iktp")).map(stripBullet).map(line => line.replace(/^IKTP\s*\d+\s*[:.)-]\s*/i, ""));
+
+  function updateAllocation() {
+    const field = document.getElementById("allocation");
+    if (!field || type !== "modul") return;
+    const n = meetingTotal();
+    const jp = jpPerMeetingValue();
+    field.value = `${n} pertemuan × ${jp} JP (${jp * 40} menit per pertemuan; total ${n * jp} JP)`;
+  }
+
+  function renderMeetingBlocks() {
+    const box = document.getElementById("meetingBlocks");
+    if (!box) return;
+    const n = meetingTotal();
+    const minutes = jpPerMeetingValue() * 40;
+    while (box.children.length > n) box.lastElementChild.remove();
+    for (let i = box.children.length + 1; i <= n; i += 1) {
+      const block = document.createElement("div");
+      block.className = "rg-meeting";
+      block.dataset.meeting = String(i);
+      block.innerHTML = `<h3>Pertemuan ${i}</h3>
+<div class="rg-field"><label for="meetingFocus_${i}">Fokus / judul pertemuan ${i}</label><input id="meetingFocus_${i}" placeholder="Contoh: Mengenal himpunan dan cara menyajikannya"></div>
+<div class="rg-field"><label for="meetingIktp_${i}">IKTP yang dicapai pada pertemuan ${i}</label><input id="meetingIktp_${i}" placeholder="Nomor IKTP, contoh: 1, 2"></div>
+<div class="rg-field"><label for="opening_${i}">Kegiatan awal (pertemuan ${i})</label><textarea id="opening_${i}" placeholder="Contoh: 10 menit | [Berkesadaran] Guru: ... Murid: ..."></textarea></div>
+<div class="rg-field"><label for="core_${i}">Kegiatan inti (pertemuan ${i}) — Memahami → Mengaplikasi → Merefleksi</label><textarea id="core_${i}" placeholder="Contoh: 25 menit | [Fase 1 · Memahami · Bermakna] Guru: ... Murid: ... Bukti belajar: ..."></textarea></div>
+<div class="rg-field"><label for="closing_${i}">Kegiatan penutup (pertemuan ${i})</label><textarea id="closing_${i}" placeholder="Contoh: 10 menit | [Merefleksi · Berkesadaran] Guru: ... Murid: ..."></textarea></div>`;
+      box.appendChild(block);
+    }
+    box.querySelectorAll("h3").forEach(node => {
+      const i = node.parentElement.dataset.meeting;
+      node.textContent = `Pertemuan ${i} · ${minutes} menit`;
+    });
   }
 
   function buildModuleDocument() {
     const subject = get("subject") || "Mata Pelajaran";
-    const opening = activityTable("Kegiatan Awal", get("opening"));
-    const core = activityTable("Kegiatan Inti", get("core"));
-    const closing = activityTable("Kegiatan Penutup", get("closing"));
-    const parts = [opening.minutes, core.minutes, closing.minutes];
-    const total = parts.every(value => value !== null) ? parts.reduce((sum, value) => sum + value, 0) : null;
-    const allocation = get("allocation");
-    const timeNote = total === null ? "" : `<p class="rg-doc-small">Jumlah waktu seluruh kegiatan: <strong>${total} menit</strong>${allocation ? ` (alokasi waktu: ${esc(allocation)})` : ""}.</p>`;
+    const n = meetingTotal();
+    const jp = jpPerMeetingValue();
+    const minutes = jp * 40;
+    const allocation = get("allocation") || `${n} pertemuan × ${jp} JP`;
+    const iktps = iktpList();
     const idRow = (labelA, valueA, labelB, valueB) => `<tr><th scope="row">${esc(labelA)}</th><td>${fallback(valueA)}</td><th scope="row">${esc(labelB)}</th><td>${fallback(valueB)}</td></tr>`;
     const identity = `<table class="rg-mod-table rg-mod-id"><tbody>${idRow("Satuan Pendidikan", get("school"), "Mata Pelajaran", subject)}${idRow("Penyusun", get("teacher"), "Fase / Kelas", `${get("phase") || "…"} / ${get("className") || "…"}`)}${idRow("Semester", get("semester"), "Alokasi Waktu", allocation)}<tr><th scope="row">Materi</th><td colspan="3">${fallback(get("topic"))}</td></tr></tbody></table>`;
 
     const banner = `<table class="rg-mod-banner"><tbody><tr><td><div class="rg-mod-kicker">PEMBELAJARAN MENDALAM · BERKESADARAN · BERMAKNA · MENGGEMBIRAKAN</div><h1>MODUL AJAR</h1><p>${esc(subject)} · Fase ${esc(get("phase") || "…")} · Kelas ${esc(get("className") || "…")}</p></td></tr></tbody></table>`;
 
+    const iktpHtml = iktps.length
+      ? `<table class="rg-mod-table rg-mod-iktp"><thead><tr><th style="width:62px">No.</th><th>Indikator</th><th style="width:96px">Pertemuan</th></tr></thead><tbody>${iktps.map((text, index) => {
+          const meets = [];
+          for (let m = 1; m <= n; m += 1) if (parseRefs(get(`meetingIktp_${m}`), iktps.length).includes(index + 1)) meets.push(m);
+          return `<tr><td class="rg-ik-c">IKTP ${index + 1}</td><td>${esc(text)}</td><td class="rg-ik-c">${meets.length ? meets.join(", ") : "—"}</td></tr>`;
+        }).join("")}</tbody></table>`
+      : emptyNote;
+
     const identification = modSection("A. Identifikasi", kvTable([["Kesiapan, minat, dan kebutuhan belajar murid", cellList(get("prior"))]], ["Komponen", "Uraian"]) + dimensionTable());
     const design = modSection("B. Desain Pembelajaran", kvTable([
       ["Capaian Pembelajaran (CP)", cellList(get("cp"))],
       ["Tujuan Pembelajaran (TP)", cellList(get("mainObjective"))],
-      ["Tujuan Pembelajaran Khusus (TPK)", cellList(get("objective"))],
+      ["IKTP dan sebarannya pada pertemuan", iktpHtml],
+      ["Jumlah Pertemuan", `<p>${n} pertemuan × ${jp} JP (${minutes} menit per pertemuan)</p>`],
       ["Pemahaman Bermakna", cellList(get("understanding"))],
       ["Pertanyaan Pemantik", cellList(get("trigger"))],
       ["Praktik Pedagogis", cellList(get("model"))],
@@ -212,12 +259,27 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
       ["Pemanfaatan Digital", cellList(get("digital"))],
       ["Sumber dan Media Belajar", cellList(get("resources"))]
     ], ["Komponen", "Uraian"]));
-    const experience = modSection("C. Pengalaman Belajar (Langkah-Langkah Pembelajaran)", `<p class="rg-doc-small">Urutan pengalaman belajar: <strong>Memahami → Mengaplikasi → Merefleksi</strong>. Prinsip yang diwujudkan: <strong>Berkesadaran</strong>, <strong>Bermakna</strong>, <strong>Menggembirakan</strong>.</p>${opening.html}${core.html}${closing.html}${timeNote}`);
+
+    const meetingHtml = Array.from({ length: n }, (_, index) => {
+      const i = index + 1;
+      const opening = activityTable("Kegiatan Awal", get(`opening_${i}`));
+      const core = activityTable("Kegiatan Inti", get(`core_${i}`));
+      const closing = activityTable("Kegiatan Penutup", get(`closing_${i}`));
+      const parts = [opening.minutes, core.minutes, closing.minutes];
+      const total = parts.every(value => value !== null) ? parts.reduce((sum, value) => sum + value, 0) : null;
+      const match = total === null ? "" : (total === minutes ? " Sesuai dengan durasi pertemuan." : ` Perhatian: durasi pertemuan ${minutes} menit; sesuaikan waktu kegiatan.`);
+      const timeNote = total === null ? "" : `<p class="rg-doc-small">Jumlah waktu pertemuan ${i}: <strong>${total} menit</strong>.${match}</p>`;
+      const refs = parseRefs(get(`meetingIktp_${i}`), iktps.length || 99);
+      const focus = get(`meetingFocus_${i}`);
+      const iktpNote = refs.length ? `<p class="rg-doc-small">IKTP yang dicapai: ${refs.map(number => `<strong>IKTP ${number}</strong>${iktps[number - 1] ? ` (${esc(iktps[number - 1])})` : ""}`).join("; ")}</p>` : `<p class="rg-doc-small">IKTP yang dicapai: <span class="rg-output-empty">[Isi nomor IKTP]</span></p>`;
+      return `<h3 class="rg-mod-h3 rg-mod-meeting">Pertemuan ${i}${focus ? ` — ${esc(focus)}` : ""} <small>(${jp} JP · ${minutes} menit)</small></h3>${iktpNote}${opening.html}${core.html}${closing.html}${timeNote}`;
+    }).join("");
+    const experience = modSection("C. Pengalaman Belajar (Langkah-Langkah Pembelajaran)", `<p class="rg-doc-small">Urutan pengalaman belajar: <strong>Memahami → Mengaplikasi → Merefleksi</strong>. Prinsip yang diwujudkan: <strong>Berkesadaran</strong>, <strong>Bermakna</strong>, <strong>Menggembirakan</strong>.</p>${meetingHtml}`);
     const assessment = modSection("D. Asesmen", `${kvTable([
       ["Asesmen Awal (di awal pembelajaran)", cellList(get("assessmentInitial"))],
       ["Asesmen Formatif (selama proses)", cellList(get("assessmentFormative"))],
       ["Asesmen Sumatif", cellList(get("assessmentSummative"))]
-    ], ["Jenis asesmen", "Teknik, instrumen, dan kriteria ketercapaian"])}<h3 class="rg-mod-h3">Rubrik Penilaian</h3>${rubricTable(get("rubric"))}<p class="rg-doc-small">Asesmen formatif digunakan untuk umpan balik dan tidak dipakai langsung sebagai nilai rapor.</p>`);
+    ], ["Jenis asesmen", "Teknik, instrumen, dan kriteria ketercapaian"])}<h3 class="rg-mod-h3">Rubrik Penilaian (KKTP)</h3>${rubricTable(get("rubric"))}<p class="rg-doc-small">Skor 3 (Cakap) merupakan batas tuntas minimal; skor 4 (Mahir) menjadi dasar pengayaan. Asesmen formatif digunakan untuk umpan balik dan tidak dipakai langsung sebagai nilai rapor.</p>`);
     const support = modSection("E. Diferensiasi, Remedial, dan Pengayaan", kvTable([["Dukungan belajar", cellList(get("differentiation"))]]));
     const reflection = modSection("F. Refleksi", kvTable([["Refleksi guru dan murid", cellList(get("reflection"))]]));
 
@@ -356,7 +418,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     const goals = modSection("A. Tujuan Pembelajaran dan Dimensi Profil Lulusan", kvTable([
       ["Capaian Pembelajaran (CP)", cellList(get("cp"))],
       ["Tujuan Pembelajaran (TP)", cellList(get("mainObjective"))],
-      ["Tujuan Pembelajaran Khusus (TPK)", cellList(get("objective"))]
+      ["IKTP acuan dari ATP / guru", cellList(get("objective"))]
     ], ["Komponen", "Uraian"]) + dimensionTable(ai ? ai.dimensionPlan : undefined));
 
     const iktpRows = indicators.map((item, index) => `<tr><td class="rg-ik-c">${index + 1}</td><td>${item.indicator ? esc(item.indicator) : blank(`[Tuliskan IKTP ${index + 1}: Murid dapat … (satu kata kerja operasional)]`)}</td><td class="rg-ik-c">${esc(item.meeting)}</td><td class="rg-ik-c">${item.level ? esc(item.level) : blank("[C1–C6]")}</td><td class="rg-ik-c">${esc(item.complexity)}</td><td>${item.evidence ? esc(item.evidence) : blank("[Bukti belajar / teknik asesmen]")}</td></tr>`).join("");
@@ -422,6 +484,8 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     const topicField = document.getElementById("topic");
     const mainObjectiveField = document.getElementById("mainObjective");
     const objectiveField = document.getElementById("objective");
+    const iktpField = document.getElementById("iktp");
+    const rubricField = document.getElementById("rubric");
     const dimensionsField = document.getElementById("dimensions");
     const allocationField = document.getElementById("allocation");
     const phaseField = document.getElementById("phase");
@@ -455,6 +519,16 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     };
     let currentTopics = [];
     let currentSubtopics = [];
+    let rubricFromATP = false;
+
+    // Hapus isian yang berasal dari ATP agar tidak terbawa ke pilihan lain.
+    function clearATPFields() {
+      atpSelection = null;
+      [topicField, mainObjectiveField, objectiveField, iktpField, dimensionsField].forEach(node => { if (node) node.value = ""; });
+      if (type !== "modul" && allocationField) allocationField.value = "";
+      if (rubricField && rubricFromATP) rubricField.value = "";
+      rubricFromATP = false;
+    }
 
     function updateTopics() {
       const record = activeRecord();
@@ -465,11 +539,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
       currentTopics = [];
       currentSubtopics = [];
       if (!record) return;
-      if (topicField) topicField.value = "";
-      if (mainObjectiveField) mainObjectiveField.value = "";
-      if (objectiveField) objectiveField.value = "";
-      if (dimensionsField) dimensionsField.value = "";
-      if (allocationField) allocationField.value = "";
+      clearATPFields();
       const klass = classField ? classField.value : "";
       const sem = semesterNumber();
       currentTopics = record.pokokBahasan.filter(topic => topic.kelas === klass && Number(topic.semester) === sem);
@@ -488,22 +558,18 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     function updateSubtopics() {
       const index = Number.parseInt(topicSelect?.value, 10);
       const topic = Number.isInteger(index) ? currentTopics[index] : null;
-      resetSelect(subtopicSelect, topic ? "Pilih subpokok bahasan / TPK…" : "Pilih pokok bahasan terlebih dahulu");
+      resetSelect(subtopicSelect, topic ? "Pilih tujuan pembelajaran (TP)…" : "Pilih pokok bahasan terlebih dahulu");
       currentSubtopics = topic && Array.isArray(topic.subPokokBahasan) ? topic.subPokokBahasan : [];
       if (subtopicSelect) subtopicSelect.disabled = !topic || !currentSubtopics.length;
+      clearATPFields();
       if (!topic) return;
       if (topicField) topicField.value = topic.materi || "";
-      if (mainObjectiveField) mainObjectiveField.value = topic.tp || "";
-      if (objectiveField) objectiveField.value = "";
-      if (dimensionsField) dimensionsField.value = "";
-      if (allocationField) allocationField.value = "";
       currentSubtopics.forEach((sub, subIndex) => {
         const option = document.createElement("option");
         option.value = String(subIndex);
-        option.textContent = `${sub.materi}${sub.jpTotal ? ` (${sub.jpTotal} JP)` : ""}`;
+        option.textContent = `${sub.kode ? `${sub.kode} · ` : ""}${sub.materi}${sub.jpTotal ? ` (${sub.jpTotal} JP)` : ""}`;
         subtopicSelect.appendChild(option);
       });
-      if (!currentSubtopics.length && objectiveField) objectiveField.value = "";
     }
 
     function applySubtopic() {
@@ -513,23 +579,27 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
       const topic = Number.isInteger(topicIndex) ? currentTopics[topicIndex] : null;
       if (!sub || !topic) return;
       if (topicField) topicField.value = `${topic.materi} — ${sub.materi}`;
-      if (objectiveField) objectiveField.value = sub.tujuan || "";
+      // ATP v9: subpokok bahasan = TP. Semua generator memakai TP + IKTP yang sama.
+      const tpText = sub.tp || sub.tujuan || "";
+      const iktpText = (sub.iktp || []).join("\n");
+      if (mainObjectiveField) mainObjectiveField.value = tpText;
+      if (iktpField) iktpField.value = iktpText;
+      else if (objectiveField) objectiveField.value = iktpText;
       if (dimensionsField) dimensionsField.value = sub.dimensi || "";
-      if (allocationField) {
-        const parts = [];
-        if (sub.jpTPK) parts.push(`${sub.jpTPK} JP TPK`);
-        if (sub.jpUH) parts.push(`${sub.jpUH} JP UH`);
-        const total = sub.jpTotal || sub.jpTPK;
-        allocationField.value = parts.length ? `${parts.join(" + ")}${total ? ` = ${total} JP total` : ""}` : (total ? `${total} JP` : "");
-      }
-      // Pada generator IKTP/KKTP, jumlah pertemuan disarankan dari JP TPK (guru tetap dapat mengubahnya).
+      const kktpRubric = (sub.kktp || []).map(row => [row.kriteria, row.skor1, row.skor2, row.skor3, row.skor4].map(cell => String(cell || "").replace(/\s*\|\s*/g, "/").trim()).join(" | ")).join("\n");
+      if (rubricField && kktpRubric) { rubricField.value = kktpRubric; rubricFromATP = true; }
+      atpSelection = { kode: sub.kode, tp: tpText, iktp: sub.iktp || [], kktpRubric, aol: sub.aol || "", afl: sub.afl || "", aal: sub.aal || "", teknik: sub.teknikAsesmen || "", jpTP: sub.jpTPK, pengalaman: topic.pengalamanBelajar || null, uh: topic.uh || null, tujuanUnit: topic.tujuanUnit || "" };
+      // Jumlah pertemuan disarankan dari JP TP (guru tetap dapat mengubahnya).
       const meetingsField = document.getElementById("meetings");
       const jpPerMeetingField = document.getElementById("jpPerMeeting");
       if (meetingsField && jpPerMeetingField && Number(sub.jpTPK) > 0) {
         const perMeeting = boundedInt(jpPerMeetingField.value, 1, 6, 2);
-        meetingsField.value = String(Math.max(1, Math.min(10, Math.ceil(Number(sub.jpTPK) / perMeeting))));
+        const maxMeetings = boundedInt(meetingsField.max, 1, 10, 10);
+        meetingsField.value = String(Math.max(1, Math.min(maxMeetings, Math.ceil(Number(sub.jpTPK) / perMeeting))));
       }
-      showToast("TP dan TPK dari ATP diterapkan. Periksa kembali sebelum membuat dokumen.");
+      if (type === "modul") { updateAllocation(); renderMeetingBlocks(); }
+      else if (allocationField) allocationField.value = sub.jpTPK ? `${sub.jpTPK} JP` : "";
+      showToast("TP dan IKTP dari ATP diterapkan" + (rubricField && kktpRubric ? ", rubrik diisi dari KKTP" : "") + ". Periksa kembali sebelum membuat dokumen.");
     }
 
     function refreshATPOptions(clearIncompatibleSelection = false) {
@@ -542,7 +612,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
       const subjectName = (subjectField?.value || "mata pelajaran ini").trim();
       placeholder.textContent = availableRecords.length
         ? "Belum memilih ATP / isi manual"
-        : `Belum ada ATP untuk ${subjectName || "mata pelajaran ini"} — isi CP, TP, dan TPK manual`;
+        : `Belum ada ATP untuk ${subjectName || "mata pelajaran ini"} — isi CP, TP, dan IKTP manual`;
       atpSelect.appendChild(placeholder);
       availableRecords.forEach(item => {
         const option = document.createElement("option");
@@ -554,10 +624,8 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
       const stillAvailable = availableRecords.some(item => item.id === previousId);
       atpSelect.value = stillAvailable ? previousId : "";
       if (clearIncompatibleSelection && previousRecord && !stillAvailable) {
-        // Jangan biarkan TP/TPK dari ATP Matematika terbawa ke mata pelajaran lain.
-        [topicField, mainObjectiveField, objectiveField, dimensionsField, allocationField].forEach(node => {
-          if (node) node.value = "";
-        });
+        // Jangan biarkan TP/IKTP dari ATP Matematika terbawa ke mata pelajaran lain.
+        clearATPFields();
       }
       updateTopics();
     }
@@ -566,7 +634,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
       const record = activeRecord();
       if (record && phaseField) phaseField.value = record.fase || "D";
       updateTopics();
-      if (!record) showToast("Mode manual dipilih. Isi CP, TP, TPK, dan materi sesuai mata pelajaran.");
+      if (!record) showToast("Mode manual dipilih. Isi CP, TP, IKTP, dan materi sesuai mata pelajaran.");
     });
     if (classField) classField.addEventListener("change", updateTopics);
     if (semesterField) semesterField.addEventListener("change", updateTopics);
@@ -575,6 +643,8 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     if (subjectField) subjectField.addEventListener("change", () => refreshATPOptions(true));
     form.addEventListener("reset", () => window.setTimeout(() => {
       if (atpSelect) atpSelect.value = "";
+      atpSelection = null;
+      rubricFromATP = false;
       refreshATPOptions(false);
     }, 0));
 
@@ -632,15 +702,17 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
   const MODULE_STORE = "mathsmp_last_modul";
   function saveModuleSummary() {
     try {
-      const keys = ["subject", "className", "semester", "topic", "cp", "mainObjective", "objective", "dimensions", "allocation", "model", "trigger", "understanding", "dimensionPlan", "core", "assessmentFormative", "rubric"];
+      const keys = ["subject", "className", "semester", "topic", "cp", "mainObjective", "iktp", "dimensions", "allocation", "model", "trigger", "understanding", "dimensionPlan", "assessmentFormative", "rubric"];
       const summary = {};
       keys.forEach(key => { summary[key] = get(key); });
+      summary.objective = summary.iktp; // LKPD memakai IKTP sebagai tujuan kegiatan
+      summary.core = Array.from({ length: meetingTotal() }, (_, index) => `Pertemuan ${index + 1}: ${get(`core_${index + 1}`)}`).filter(line => !/:\s*$/.test(line)).join("\n");
       window.localStorage.setItem(MODULE_STORE, JSON.stringify(summary));
     } catch (error) { /* penyimpanan boleh gagal */ }
   }
   function moduleSummaryText(m) {
     const part = (label, value) => (value ? `${label}: ${value}` : "");
-    return [part("Materi", m.topic), part("Tujuan Pembelajaran (TP)", m.mainObjective), part("TPK", m.objective), part("Dimensi Profil Lulusan", m.dimensions), part("Praktik pedagogis / model dan sintaks", m.model), part("Pemahaman bermakna", m.understanding), part("Pertanyaan pemantik", m.trigger), part("Penguatan dimensi", m.dimensionPlan), part("Kegiatan inti pada modul", m.core), part("Asesmen formatif", m.assessmentFormative), part("Rubrik", m.rubric)].filter(Boolean).join("\n");
+    return [part("Materi", m.topic), part("Tujuan Pembelajaran (TP)", m.mainObjective), part("IKTP", m.iktp || m.objective), part("Dimensi Profil Lulusan", m.dimensions), part("Praktik pedagogis / model dan sintaks", m.model), part("Pemahaman bermakna", m.understanding), part("Pertanyaan pemantik", m.trigger), part("Penguatan dimensi", m.dimensionPlan), part("Kegiatan inti pada modul (per pertemuan)", m.core), part("Asesmen formatif", m.assessmentFormative), part("Rubrik", m.rubric)].filter(Boolean).join("\n");
   }
   function loadModuleIntoForm() {
     let m = null;
@@ -659,9 +731,24 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
   function validateAIResult(result) {
     if (!result || typeof result !== "object") throw new Error("Hasil AI tidak lengkap.");
     if (type === "modul") {
-      const required = Object.keys(window.MathSMPGemini.schemaFor("modul").properties);
+      const required = Object.keys(window.MathSMPGemini.schemaFor("modul").properties).filter(key => key !== "pertemuan");
       const missing = required.filter(key => typeof result[key] !== "string" || !result[key].trim());
       if (missing.length) throw new Error(`Hasil modul belum lengkap pada bagian: ${missing.join(", ")}. Silakan generate ulang.`);
+      const total = meetingTotal();
+      const iktpCount = iktpList().length;
+      if (!Array.isArray(result.pertemuan) || result.pertemuan.length !== total) {
+        throw new Error(`AI harus menghasilkan tepat ${total} pertemuan. Hasil belum sesuai; silakan generate ulang.`);
+      }
+      const covered = new Set();
+      result.pertemuan.forEach((item, index) => {
+        ["opening", "core", "closing"].forEach(key => {
+          if (!item || typeof item[key] !== "string" || !item[key].trim()) throw new Error(`Pertemuan ${index + 1} belum memiliki bagian ${key === "opening" ? "kegiatan awal" : key === "core" ? "kegiatan inti" : "kegiatan penutup"}. Silakan generate ulang.`);
+        });
+        item.focus = typeof item.focus === "string" ? item.focus.trim() : "";
+        item.iktpRefs = typeof item.iktpRefs === "string" ? item.iktpRefs : String(item.iktpRefs || "");
+        parseRefs(item.iktpRefs, iktpCount || 99).forEach(number => covered.add(number));
+      });
+      result.uncovered = Array.from({ length: iktpCount }, (_, index) => index + 1).filter(number => !covered.has(number));
       return result;
     }
     if (type === "iktp") {
@@ -760,7 +847,18 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
 
   function applyAIResult(result) {
     if (type === "modul") {
-      Object.keys(window.MathSMPGemini.schemaFor("modul").properties).forEach(key => setFieldValue(key, result[key]));
+      Object.keys(window.MathSMPGemini.schemaFor("modul").properties).filter(key => key !== "pertemuan").forEach(key => setFieldValue(key, result[key]));
+      renderMeetingBlocks();
+      result.pertemuan.forEach((item, index) => {
+        const i = index + 1;
+        setFieldValue(`meetingFocus_${i}`, item.focus);
+        setFieldValue(`meetingIktp_${i}`, item.iktpRefs);
+        setFieldValue(`opening_${i}`, item.opening);
+        setFieldValue(`core_${i}`, item.core);
+        setFieldValue(`closing_${i}`, item.closing);
+      });
+      // Rubrik mengikuti KKTP pada ATP bila tersedia (bukan karangan AI).
+      if (atpSelection && atpSelection.kktpRubric) setFieldValue("rubric", atpSelection.kktpRubric);
       // CP sengaja tidak disentuh: workbook ATP sumber tidak menyediakan kolom CP.
     } else if (type === "lkpd") {
       ["materials", "stimulus", "instructions", "activity", "reflection"].forEach(key => setFieldValue(key, result[key]));
@@ -807,6 +905,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     }
     try {
       const data = collectFormData();
+      if (atpSelection) data.atpSelection = atpSelection;
       const prompt = window.MathSMPGemini.buildPrompt(type, data, mode, previousText, aiRevisionPrompt?.value || "");
       const result = await window.MathSMPGemini.generate(prompt, window.MathSMPGemini.schemaFor(type), {
         maxOutputTokens: 12000,
@@ -814,8 +913,10 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
       });
       const checked = validateAIResult(result);
       applyAIResult(checked);
-      const uncoveredNote = type === "iktp" && checked.uncovered && checked.uncovered.length
-        ? ` Perhatian: IKTP ${checked.uncovered.join(", ")} belum diukur oleh butir mana pun; minta revisi AI atau lengkapi butirnya.`
+      const uncoveredNote = checked.uncovered && checked.uncovered.length
+        ? (type === "modul"
+          ? ` Perhatian: IKTP ${checked.uncovered.join(", ")} belum dimuat pada pertemuan mana pun; minta revisi AI atau lengkapi pertemuannya.`
+          : ` Perhatian: IKTP ${checked.uncovered.join(", ")} belum diukur oleh butir mana pun; minta revisi AI atau lengkapi butirnya.`)
         : "";
       renderDocument((mode === "revise" ? "Revisi AI selesai. Periksa isi, fakta, dan kesesuaian dengan mata pelajaran sebelum digunakan." : "Draf AI selesai dibuat. Periksa seluruh isi, fakta, asesmen, dan kesesuaian dengan CP/TP/ATP sebelum digunakan.") + uncoveredNote);
       if (aiRevisionPrompt) aiRevisionPrompt.value = "";
@@ -917,9 +1018,15 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
   }
 
   setupAtpReference();
+  if (type === "modul") {
+    ["meetings", "jpPerMeeting"].forEach(id => document.getElementById(id)?.addEventListener("input", () => { updateAllocation(); renderMeetingBlocks(); }));
+    updateAllocation();
+    renderMeetingBlocks();
+  }
   form.addEventListener("submit", generate);
   form.addEventListener("reset", () => window.setTimeout(() => {
     aiContent = null;
+    if (type === "modul") { updateAllocation(); renderMeetingBlocks(); }
     preview.className = "rg-document-placeholder";
     preview.innerHTML = `<div><span>▧</span><strong>Dokumen belum dibuat</strong><p>Isi formulir, lalu buat kembali kerangka dokumen.</p></div>`;
     enableActions(false);
