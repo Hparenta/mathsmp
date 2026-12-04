@@ -19,3 +19,8 @@
 .art-foto{width:100%;border-radius:14px;margin:8px 0}
 .art-empty{color:#718096}
 .art-hero .container{max-width:980px;margin:0 auto;padding:0 20px;width:100%}
+.art-read p,
+.art-read li {
+  text-align: justify;
+  hyphens: auto;
+}
