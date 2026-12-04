@@ -36,6 +36,11 @@ Pastikan juga aturan `users` tidak mengizinkan siswa mengubah `role` miliknya se
 
 Semua guru aktif dapat mengubah dan menghapus semua tulisan.
 
+## Format tulisan
+
+- `**tebal**`, `*miring*`, `__garis bawah__` (di dashboard tersedia tombol B, I, U)
+- `## ` di awal baris = subjudul, `- ` = butir daftar, baris kosong = paragraf baru
+
 ## Privasi
 
 Web ini dapat dibaca siapa saja. Muat foto siswa hanya dengan izin orang tua/wali,

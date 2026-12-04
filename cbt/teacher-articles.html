@@ -24,6 +24,7 @@
     button:disabled{opacity:.6}
     #preview{max-width:100%;margin-top:10px;border-radius:10px}
     .item{border-top:1px solid #e2e8f0;padding:14px 0}
+    .alat button{margin:0 6px 6px 0;min-width:42px;padding:7px 12px}
     #message{font-weight:bold}
   </style>
 </head>
@@ -39,8 +40,13 @@
         <label for="tanggal">Tanggal</label><input id="tanggal" type="date" required>
         <label for="penulis">Nama penulis</label><input id="penulis" maxlength="80" required>
         <label for="ringkasan">Ringkasan (1–2 kalimat)</label><input id="ringkasan" maxlength="250" required>
-        <label for="isi">Isi tulisan</label><textarea id="isi" maxlength="20000" required></textarea>
-        <small>Baris kosong = paragraf baru. Awali dengan "## " untuk subjudul dan "- " untuk daftar.</small>
+        <label for="isi">Isi tulisan</label><div class="alat" role="group" aria-label="Format tulisan">
+          <button type="button" data-tanda="**" title="Tebal"><b>B</b></button>
+          <button type="button" data-tanda="*" title="Miring"><i>I</i></button>
+          <button type="button" data-tanda="__" title="Garis bawah"><u>U</u></button>
+        </div>
+        <textarea id="isi" maxlength="20000" required></textarea>
+        <small>Blok tulisan lalu klik B, I, atau U. Baris kosong = paragraf baru. Awali dengan "## " untuk subjudul dan "- " untuk daftar.</small>
         <label for="foto">Foto (opsional, satu foto)</label><input id="foto" type="file" accept="image/*">
         <img id="preview" alt="Pratinjau foto" hidden>
         <button type="button" class="abu" id="hapusFoto" hidden>Hapus foto</button>
