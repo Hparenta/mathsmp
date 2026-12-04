@@ -1065,6 +1065,141 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     node.hidden = !html;
   }
 
+  async function driveApi(token, path, options = {}) {
+    const response = await fetch(`https://www.googleapis.com/drive/v3/${path}`, { ...options, headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) } });
+    if (response.status === 401) driveToken = { value: "", expires: 0 };
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      const error = new Error(response.status === 403 && /disabled|not been used/i.test(detail?.error?.message || "")
+        ? "Google Drive API belum diaktifkan pada proyek Google Cloud. Hubungi pengelola situs."
+        : `Permintaan ke Google Drive gagal (${response.status}). Coba lagi.`);
+      error.status = response.status;
+      throw error;
+    }
+    return response.json();
+  }
+
+  // Dengan cakupan drive.file, daftar folder hanya memuat folder yang dibuat oleh MathSMP.
+  async function listAppFolders(token) {
+    try {
+      const q = encodeURIComponent("mimeType='application/vnd.google-apps.folder' and trashed=false");
+      const data = await driveApi(token, `files?q=${q}&fields=files(id,name)&orderBy=name&pageSize=100`);
+      return Array.isArray(data.files) ? data.files : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function loadGooglePicker() {
+    if (window.google?.picker) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const start = () => window.gapi.load("picker", { callback: resolve, onerror: () => reject(new Error("Pemilih folder Google tidak dapat dimuat.")) });
+      if (window.gapi?.load) { start(); return; }
+      const script = document.createElement("script");
+      script.src = "https://apis.google.com/js/api.js";
+      script.async = true;
+      script.onload = start;
+      script.onerror = () => reject(new Error("Pemilih folder Google tidak dapat dimuat."));
+      document.head.appendChild(script);
+    });
+  }
+
+  async function pickDriveFolder(token) {
+    await loadGooglePicker();
+    return new Promise(resolve => {
+      const view = new window.google.picker.DocsView(window.google.picker.ViewId.FOLDERS).setSelectFolderEnabled(true).setIncludeFolders(true).setMimeTypes("application/vnd.google-apps.folder");
+      const picker = new window.google.picker.PickerBuilder()
+        .setDeveloperKey(String(window.MathSMPDrive.apiKey))
+        .setAppId(String(window.MathSMPDrive.clientId).split("-")[0])
+        .setOAuthToken(token)
+        .setLocale("id")
+        .setTitle("Pilih folder tujuan")
+        .addView(view)
+        .setCallback(data => {
+          const action = data[window.google.picker.Response.ACTION];
+          if (action === window.google.picker.Action.PICKED) {
+            const doc = data[window.google.picker.Response.DOCUMENTS][0];
+            resolve({ id: doc[window.google.picker.Document.ID], name: doc[window.google.picker.Document.NAME] });
+          } else if (action === window.google.picker.Action.CANCEL) resolve(null);
+        })
+        .build();
+      picker.setVisible(true);
+    });
+  }
+
+  function readSavedFolder() {
+    try { return localStorage.getItem("mathsmpDriveFolder") || ""; } catch (error) { return ""; }
+  }
+  function writeSavedFolder(value) {
+    try { localStorage.setItem("mathsmpDriveFolder", value); } catch (error) { /* penyimpanan browser boleh tidak tersedia */ }
+  }
+
+  // Jendela pilihan nama dokumen dan folder tujuan. Mengembalikan { name, folderId, newFolderName } atau null bila dibatalkan.
+  function askDriveDestination({ title, folders, token }) {
+    return new Promise(resolve => {
+      const hasPicker = Boolean(String(window.MathSMPDrive?.apiKey || "").trim());
+      const overlay = document.createElement("div");
+      overlay.className = "rg-drive-overlay";
+      overlay.innerHTML = `<div class="rg-drive-dialog" role="dialog" aria-modal="true" aria-labelledby="driveDlgTitle">
+<h2 id="driveDlgTitle">Simpan ke Google Drive</h2>
+<p class="rg-drive-sub">Dokumen disimpan sebagai Google Dokumen di Drive akun yang Anda pilih.</p>
+<div class="rg-field"><label for="driveName">Nama dokumen</label><input id="driveName" maxlength="150" autocomplete="off"></div>
+<div class="rg-field"><label for="driveFolder">Folder tujuan</label><select id="driveFolder"></select></div>
+<div class="rg-field" id="driveNewWrap" hidden><label for="driveNewName">Nama folder baru</label><input id="driveNewName" maxlength="100" value="MathSMP" autocomplete="off"></div>
+${hasPicker ? '<button type="button" class="rg-small-btn rg-drive-pick" id="drivePick">Pilih folder lain di Drive saya…</button>' : '<p class="rg-hint">Daftar hanya memuat folder yang dibuat lewat MathSMP. Pilih “Folder baru” untuk membuat folder.</p>'}
+<div class="rg-drive-actions"><button type="button" class="rg-small-btn" id="driveCancel">Batal</button><button type="button" class="rg-small-btn rg-btn-drive" id="driveOk">Simpan</button></div></div>`;
+      document.body.appendChild(overlay);
+      const nameInput = overlay.querySelector("#driveName");
+      const select = overlay.querySelector("#driveFolder");
+      const newWrap = overlay.querySelector("#driveNewWrap");
+      const newName = overlay.querySelector("#driveNewName");
+      nameInput.value = title;
+      const addOption = (value, label) => { const o = document.createElement("option"); o.value = value; o.textContent = label; select.appendChild(o); return o; };
+      addOption("root", "Drive Saya (folder utama)");
+      folders.forEach(folder => addOption(folder.id, `📁 ${folder.name}`));
+      addOption("__new", "+ Folder baru…");
+      const saved = readSavedFolder();
+      if (saved && Array.from(select.options).some(option => option.value === saved)) select.value = saved;
+      else if (folders.length) select.value = folders[0].id;
+      const syncNew = () => { newWrap.hidden = select.value !== "__new"; };
+      select.addEventListener("change", syncNew);
+      syncNew();
+      const previousFocus = document.activeElement;
+      const close = result => { document.removeEventListener("keydown", onKey, true); overlay.remove(); if (previousFocus?.focus) previousFocus.focus(); resolve(result); };
+      const confirm = () => {
+        const name = nameInput.value.trim();
+        if (!name) { nameInput.focus(); nameInput.setAttribute("aria-invalid", "true"); return; }
+        if (select.value === "__new" && !newName.value.trim()) { newName.focus(); return; }
+        close({ name, folderId: select.value === "__new" ? "" : select.value, newFolderName: select.value === "__new" ? newName.value.trim() : "", folderLabel: select.options[select.selectedIndex].textContent.replace(/^📁\s*/, "") });
+      };
+      function onKey(event) {
+        if (event.key === "Escape") { event.preventDefault(); close(null); }
+        else if (event.key === "Enter" && event.target.tagName === "INPUT") { event.preventDefault(); confirm(); }
+        else if (event.key === "Tab") {
+          const items = Array.from(overlay.querySelectorAll("input:not([hidden]), select, button")).filter(node => !node.closest("[hidden]"));
+          const first = items[0]; const last = items[items.length - 1];
+          if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+          else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
+      }
+      document.addEventListener("keydown", onKey, true);
+      overlay.addEventListener("mousedown", event => { if (event.target === overlay) close(null); });
+      overlay.querySelector("#driveCancel").addEventListener("click", () => close(null));
+      overlay.querySelector("#driveOk").addEventListener("click", confirm);
+      overlay.querySelector("#drivePick")?.addEventListener("click", async () => {
+        try {
+          const picked = await pickDriveFolder(token);
+          if (!picked) return;
+          let option = Array.from(select.options).find(item => item.value === picked.id);
+          if (!option) { option = addOption(picked.id, `📁 ${picked.name}`); select.insertBefore(option, select.querySelector('option[value="__new"]')); }
+          select.value = picked.id; syncNew();
+        } catch (error) { showToast(error.message || "Pemilih folder gagal dibuka."); }
+      });
+      nameInput.focus();
+      nameInput.select();
+    });
+  }
+
   async function saveToDrive() {
     const clientId = String(window.MathSMPDrive?.clientId || "").trim();
     if (!clientId) {
@@ -1074,14 +1209,28 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     const button = document.getElementById("saveDrive");
     const label = button?.querySelector("span");
     const original = label?.textContent || "Simpan ke Drive";
+    const setBusy = text => { if (button) button.disabled = true; if (label) label.textContent = text; };
     try {
-      if (button) button.disabled = true;
-      if (label) label.textContent = "Menyimpan…";
-      const built = await buildWordFile();
-      if (!built) return;
+      setBusy("Menghubungkan…");
+      // Jendela masuk Google harus dibuka langsung dari klik, sebelum pekerjaan lain.
       const token = await getDriveToken(clientId);
+      const [built, folders] = await Promise.all([buildWordFile(), listAppFolders(token)]);
+      if (!built) return;
+      if (label) label.textContent = original;
+      const choice = await askDriveDestination({ title: built.title, folders, token });
+      if (!choice) { showToast("Penyimpanan ke Google Drive dibatalkan."); return; }
+      setBusy("Menyimpan…");
+      let folderId = choice.folderId;
+      let folderLabel = choice.folderLabel;
+      if (choice.newFolderName) {
+        const created = await driveApi(token, "files?fields=id,name", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: choice.newFolderName, mimeType: "application/vnd.google-apps.folder" }) });
+        folderId = created.id;
+        folderLabel = created.name || choice.newFolderName;
+      }
+      writeSavedFolder(folderId || "root");
+      const metadata = { name: choice.name, mimeType: "application/vnd.google-apps.document" };
+      if (folderId && folderId !== "root") metadata.parents = [folderId];
       const boundary = `mathsmp${Date.now().toString(36)}`;
-      const metadata = { name: built.title, mimeType: "application/vnd.google-apps.document" };
       const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n${built.file}\r\n--${boundary}--`;
       const response = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink", {
         method: "POST",
@@ -1091,13 +1240,13 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
       if (response.status === 401) driveToken = { value: "", expires: 0 };
       if (!response.ok) {
         const detail = await response.json().catch(() => ({}));
-        throw new Error(response.status === 403 && /disabled|not been used/i.test(detail?.error?.message || "")
-          ? "Google Drive API belum diaktifkan pada proyek Google Cloud. Hubungi pengelola situs."
+        throw new Error(response.status === 404 ? "Folder tujuan tidak ditemukan. Pilih folder lain."
+          : response.status === 403 && /disabled|not been used/i.test(detail?.error?.message || "") ? "Google Drive API belum diaktifkan pada proyek Google Cloud. Hubungi pengelola situs."
           : `Gagal menyimpan ke Google Drive (${response.status}). Coba lagi.`);
       }
       const saved = await response.json();
       const link = saved.webViewLink || `https://docs.google.com/document/d/${encodeURIComponent(saved.id)}/edit`;
-      driveStatus(`✓ Tersimpan di Google Drive sebagai <strong>${esc(saved.name || built.title)}</strong> (folder Drive Saya). <a href="${esc(link)}" target="_blank" rel="noopener">Buka dokumen</a>`);
+      driveStatus(`✓ Tersimpan di Google Drive: <strong>${esc(saved.name || choice.name)}</strong> pada folder <strong>${esc(folderLabel)}</strong>. <a href="${esc(link)}" target="_blank" rel="noopener">Buka dokumen</a>`);
       showToast("Dokumen disimpan sebagai Google Dokumen di Drive Anda." + (built.figures ? " Gambar ilustrasi mungkin tidak ikut; periksa dokumennya." : ""));
     } catch (error) {
       showToast(error.message || "Gagal menyimpan ke Google Drive.");

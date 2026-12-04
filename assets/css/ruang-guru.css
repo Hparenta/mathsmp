@@ -233,3 +233,8 @@
 .rg-atp-exp-grid p{margin:2px 0 0;font-size:10px;color:#4b5c74;line-height:1.6}
 .rg-btn-drive{background:#0f9d58;border-color:#0f9d58;color:#fff}.rg-btn-drive:hover:not(:disabled){background:#0b7f46;color:#fff}
 .rg-drive-status{margin:0 0 10px;padding:9px 12px;border:1px solid #bfe3cf;border-radius:9px;background:#f0faf4;color:#1d5c3a;font-size:10px;line-height:1.6}.rg-drive-status a{color:#0b7f46;font-weight:800}
+.rg-drive-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(18,28,48,.55)}
+.rg-drive-dialog{width:min(440px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#fff;border-radius:14px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.28)}
+.rg-drive-dialog h2{margin:0 0 4px;font:800 16px 'Plus Jakarta Sans',sans-serif;color:#1f3968}.rg-drive-sub{margin:0 0 14px;font-size:11px;color:#5b6b83;line-height:1.55}
+.rg-drive-dialog .rg-field{margin-bottom:12px}.rg-drive-pick{margin:0 0 6px;border:1px solid #cbd7ec;background:#f4f7fd;color:#27406b}
+.rg-drive-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.rg-drive-actions .rg-small-btn:not(.rg-btn-drive){border:1px solid #cbd7ec;background:#fff;color:#27406b}
