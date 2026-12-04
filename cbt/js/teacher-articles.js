@@ -73,6 +73,26 @@ async function muat() {
   tampilDaftar();
 }
 
+/* Mengapit tulisan yang diblok dengan tanda format, baris demi baris. */
+document.querySelectorAll("[data-tanda]").forEach((btn) => btn.addEventListener("click", () => {
+  const box = $("isi");
+  const tanda = btn.dataset.tanda;
+  const { selectionStart: awal, selectionEnd: akhir } = box;
+  const pilih = box.value.slice(awal, akhir);
+  const hasil = pilih.split("\n").map((baris) => {
+    const [, depan, isi, belakang] = baris.match(/^(\s*(?:## |- |\d+\. )?\s*)(.*?)(\s*)$/);
+    return isi ? depan + tanda + isi + tanda + belakang : baris;
+  }).join("\n");
+  const baru = pilih ? hasil : tanda + tanda;
+  box.focus();
+  if (box.value.length - pilih.length + baru.length > box.maxLength) {
+    pesan("Isi tulisan sudah mencapai batas panjang.", true);
+    return;
+  }
+  box.setRangeText(baru, awal, akhir, pilih ? "select" : "end");
+  if (!pilih) box.setSelectionRange(awal + tanda.length, awal + tanda.length);
+}));
+
 $("foto").addEventListener("change", async () => {
   const file = $("foto").files[0];
   if (!file) return;
