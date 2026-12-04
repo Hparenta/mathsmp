@@ -24,6 +24,7 @@
       ['Bank Soal TKA', 'pages/tka/bank-soal-tka.html'],
       ['Tryout TKA', 'pages/tka/tryout-tka.html']
     ] },
+    { key: 'artikel', label: 'Artikel', href: 'pages/artikel/artikel.html' },
     { key: 'guru', label: 'Ruang Guru', href: 'pages/ruang-guru/ruang-guru.html' },
     { key: 'tentang', label: 'Tentang', href: 'pages/profil/tentang-saya.html' }
   ];
@@ -34,6 +35,7 @@
     : inPath('/pages/latihan/') ? 'latihan'
     : inPath('/pages/tka/') ? 'tka'
     : inPath('/pages/ruang-guru/') ? 'guru'
+    : inPath('/pages/artikel/') ? 'artikel'
     : inPath('/pages/profil/tentang-saya') ? 'tentang'
     : !inPath('/pages/') ? 'beranda' : '';
   var currentFile = path.split('/').pop();
