@@ -659,7 +659,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
   }
 
   function enableActions(enabled) {
-    [wordButton, printButton, copyButton].forEach(button => { button.disabled = !enabled; });
+    [wordButton, printButton, copyButton, document.getElementById("saveDrive")].forEach(button => { if (button) button.disabled = !enabled; });
   }
 
   function renderDocument(message) {
@@ -671,6 +671,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     preview.className = "rg-document-wrap";
     preview.innerHTML = `<article class="rg-document" contenteditable="true" spellcheck="true" aria-label="Dokumen hasil generator. Klik teks untuk menyunting.">${markup}</article>`;
     enableActions(true);
+    if (document.getElementById("driveStatus")) driveStatus("");
     if (type === "modul") saveModuleSummary();
     if (aiReviseButton) aiReviseButton.disabled = false;
     if (message) showToast(message);
@@ -958,9 +959,10 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     });
   }
 
-  async function downloadWord() {
+  // Menyusun dokumen HTML bergaya Word dari pratinjau (dipakai untuk unduh Word dan simpan ke Google Drive).
+  async function buildWordFile() {
     const documentNode = preview.querySelector(".rg-document");
-    if (!documentNode) return;
+    if (!documentNode) return null;
     const title = documentNode.querySelector("h1")?.textContent || "Dokumen MathSMP";
     const copy = documentNode.cloneNode(true);
     // Word tidak menampilkan SVG inline, jadi gambar diubah menjadi PNG.
@@ -986,6 +988,13 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     const extraStyle = `.rg-ik-c{text-align:center}.rg-ik-banner h1{letter-spacing:2px}.rg-output-empty{color:#8a6d1d}${folio ? "@page WordSection1{size:21.5cm 33cm;margin:2cm}div.WordSection1{page:WordSection1}" : ""}`;
     const htmlOpen = folio ? '<html lang="id" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' : '<html lang="id">';
     const file = `<!DOCTYPE html>${htmlOpen}<head><meta charset="UTF-8"><title>${esc(title)}</title><style>${style}${extraStyle}</style></head><body>${folio ? `<div class="WordSection1">${bodyHTML}</div>` : bodyHTML}</body></html>`;
+    return { title, file, figures: targets.length };
+  }
+
+  async function downloadWord() {
+    const built = await buildWordFile();
+    if (!built) return;
+    const { title, file, figures } = built;
     const blob = new Blob(["﻿", file], {type: "application/msword;charset=utf-8"});
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -995,8 +1004,120 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1200);
-    showToast(targets.length ? "Dokumen Word diunduh. Jika gambar tidak tampil di Word, gunakan Cetak / PDF." : "Dokumen Word-compatible berhasil diunduh.");
+    showToast(figures ? "Dokumen Word diunduh. Jika gambar tidak tampil di Word, gunakan Cetak / PDF." : "Dokumen Word-compatible berhasil diunduh.");
   }
+
+
+  /* ---------- Simpan ke Google Drive ---------- */
+  // Memakai Google Identity Services + Drive API (cakupan drive.file: hanya berkas yang dibuat oleh MathSMP).
+  // Client ID diisi pada assets/js/google-drive-config.js (lihat docs/GOOGLE-DRIVE.md).
+  const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+  let driveToken = { value: "", expires: 0 };
+  let driveScriptPromise = null;
+
+  function loadGoogleIdentity() {
+    if (window.google?.accounts?.oauth2) return Promise.resolve();
+    if (!driveScriptPromise) {
+      driveScriptPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.onload = () => resolve();
+        script.onerror = () => { driveScriptPromise = null; reject(new Error("Layanan Google tidak dapat dimuat. Periksa koneksi internet lalu coba lagi.")); };
+        document.head.appendChild(script);
+      });
+    }
+    return driveScriptPromise;
+  }
+
+  async function getDriveToken(clientId) {
+    if (driveToken.value && Date.now() < driveToken.expires - 30000) return driveToken.value;
+    await loadGoogleIdentity();
+    return new Promise((resolve, reject) => {
+      const client = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: DRIVE_SCOPE,
+        callback: response => {
+          if (response.error || !response.access_token) {
+            reject(new Error(response.error === "access_denied" || response.error === "popup_closed_by_user" ? "Izin Google Drive tidak diberikan. Dokumen belum disimpan." : `Gagal masuk ke Google (${response.error || "tanpa token"}).`));
+            return;
+          }
+          driveToken = { value: response.access_token, expires: Date.now() + Number(response.expires_in || 3000) * 1000 };
+          resolve(driveToken.value);
+        },
+        error_callback: error => reject(new Error(error?.type === "popup_closed" ? "Jendela masuk Google ditutup. Dokumen belum disimpan." : "Gagal membuka jendela masuk Google. Izinkan pop-up untuk situs ini."))
+      });
+      client.requestAccessToken({ prompt: driveToken.value ? "" : "select_account" });
+    });
+  }
+
+  function driveStatus(html) {
+    let node = document.getElementById("driveStatus");
+    if (!node) {
+      node = document.createElement("div");
+      node.id = "driveStatus";
+      node.className = "rg-drive-status";
+      node.setAttribute("role", "status");
+      const bar = preview.parentElement?.querySelector(".rg-preview-toolbar");
+      (bar || preview).insertAdjacentElement(bar ? "afterend" : "beforebegin", node);
+    }
+    node.innerHTML = html;
+    node.hidden = !html;
+  }
+
+  async function saveToDrive() {
+    const clientId = String(window.MathSMPDrive?.clientId || "").trim();
+    if (!clientId) {
+      showToast("Fitur Google Drive belum diaktifkan oleh pengelola situs (Client ID belum diisi). Sementara, gunakan Unduh Word lalu unggah ke Drive.");
+      return;
+    }
+    const button = document.getElementById("saveDrive");
+    const label = button?.querySelector("span");
+    const original = label?.textContent || "Simpan ke Drive";
+    try {
+      if (button) button.disabled = true;
+      if (label) label.textContent = "Menyimpan…";
+      const built = await buildWordFile();
+      if (!built) return;
+      const token = await getDriveToken(clientId);
+      const boundary = `mathsmp${Date.now().toString(36)}`;
+      const metadata = { name: built.title, mimeType: "application/vnd.google-apps.document" };
+      const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: text/html; charset=UTF-8\r\n\r\n${built.file}\r\n--${boundary}--`;
+      const response = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": `multipart/related; boundary=${boundary}` },
+        body
+      });
+      if (response.status === 401) driveToken = { value: "", expires: 0 };
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        throw new Error(response.status === 403 && /disabled|not been used/i.test(detail?.error?.message || "")
+          ? "Google Drive API belum diaktifkan pada proyek Google Cloud. Hubungi pengelola situs."
+          : `Gagal menyimpan ke Google Drive (${response.status}). Coba lagi.`);
+      }
+      const saved = await response.json();
+      const link = saved.webViewLink || `https://docs.google.com/document/d/${encodeURIComponent(saved.id)}/edit`;
+      driveStatus(`✓ Tersimpan di Google Drive sebagai <strong>${esc(saved.name || built.title)}</strong> (folder Drive Saya). <a href="${esc(link)}" target="_blank" rel="noopener">Buka dokumen</a>`);
+      showToast("Dokumen disimpan sebagai Google Dokumen di Drive Anda." + (built.figures ? " Gambar ilustrasi mungkin tidak ikut; periksa dokumennya." : ""));
+    } catch (error) {
+      showToast(error.message || "Gagal menyimpan ke Google Drive.");
+    } finally {
+      if (label) label.textContent = original;
+      if (button) button.disabled = !preview.querySelector(".rg-document");
+    }
+  }
+
+  (function addDriveButton() {
+    if (!wordButton || !wordButton.parentElement) return;
+    const button = document.createElement("button");
+    button.className = "rg-small-btn rg-btn-drive";
+    button.id = "saveDrive";
+    button.type = "button";
+    button.disabled = true;
+    button.innerHTML = '<svg class="rg-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8.2 3h7.6l6.2 10.7-3.8 6.6H6.4L2.2 13 8.2 3zm.9 2L4.5 13l2.3 4.1h10.4l-1.9-3.3h-7.3L7.3 8.2 9.1 5z"/></svg><span>Simpan ke Drive</span>';
+    wordButton.insertAdjacentElement("afterend", button);
+    button.addEventListener("click", saveToDrive);
+  })();
 
   async function copyDocumentText() {
     const doc = preview.querySelector(".rg-document");
@@ -1030,6 +1151,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     preview.className = "rg-document-placeholder";
     preview.innerHTML = `<div><span>▧</span><strong>Dokumen belum dibuat</strong><p>Isi formulir, lalu buat kembali kerangka dokumen.</p></div>`;
     enableActions(false);
+    if (document.getElementById("driveStatus")) driveStatus("");
     if (aiReviseButton) aiReviseButton.disabled = true;
   }, 0));
   aiGenerateButton?.addEventListener("click", () => runAI("generate"));
