@@ -729,6 +729,32 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
   const loadModuleButton = document.getElementById("loadModul");
   if (loadModuleButton) loadModuleButton.addEventListener("click", loadModuleIntoForm);
 
+  // Menyesuaikan menit tiap baris ("10 menit | ...") agar jumlahnya tepat sama dengan target, tanpa memanggil AI lagi.
+  function fitMinutes(text, target) {
+    const rows = String(text).split("\n").filter(line => line.trim());
+    const parsed = rows.map(line => line.match(/^\s*(\d+)\s*(?:menit|mnt)?\s*\|(.*)$/i));
+    if (!rows.length || !parsed.every(Boolean)) return text;
+    const old = parsed.map(match => Number(match[1]));
+    const total = old.reduce((sum, value) => sum + value, 0);
+    if (total === target || !total || rows.length > target) return text;
+    // Pakai kelipatan 5 menit bila memungkinkan.
+    const step = target % 5 === 0 && rows.length * 5 <= target ? 5 : 1;
+    const ideal = old.map(value => value * target / total / step);
+    const units = ideal.map(value => Math.max(1, Math.floor(value)));
+    let rest = target / step - units.reduce((sum, value) => sum + value, 0);
+    while (rest !== 0) {
+      const direction = Math.sign(rest);
+      let pick = -1;
+      units.forEach((value, i) => {
+        if (direction < 0 && value <= 1) return;
+        if (pick < 0 || (ideal[i] - value) * direction > (ideal[pick] - units[pick]) * direction) pick = i;
+      });
+      units[pick] += direction;
+      rest -= direction;
+    }
+    return parsed.map((match, i) => `${units[i] * step} menit |${match[2]}`).join("\n");
+  }
+
   function validateAIResult(result) {
     if (!result || typeof result !== "object") throw new Error("Hasil AI tidak lengkap.");
     if (type === "modul") {
@@ -748,6 +774,16 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
         item.focus = typeof item.focus === "string" ? item.focus.trim() : "";
         item.iktpRefs = typeof item.iktpRefs === "string" ? item.iktpRefs : String(item.iktpRefs || "");
         parseRefs(item.iktpRefs, iktpCount || 99).forEach(number => covered.add(number));
+      });
+      const duration = jpPerMeetingValue() * 40;
+      const openingTarget = duration === 40 ? 5 : 15;
+      const closingTarget = duration === 40 ? 5 : 10;
+      result.pertemuan.forEach(item => {
+        const before = item.opening + item.core + item.closing;
+        item.opening = fitMinutes(item.opening, openingTarget);
+        item.core = fitMinutes(item.core, duration - openingTarget - closingTarget);
+        item.closing = fitMinutes(item.closing, closingTarget);
+        if (before !== item.opening + item.core + item.closing) result.retimed = true;
       });
       result.uncovered = Array.from({ length: iktpCount }, (_, index) => index + 1).filter(number => !covered.has(number));
       return result;
@@ -919,7 +955,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
           ? ` Perhatian: IKTP ${checked.uncovered.join(", ")} belum dimuat pada pertemuan mana pun; minta revisi AI atau lengkapi pertemuannya.`
           : ` Perhatian: IKTP ${checked.uncovered.join(", ")} belum diukur oleh butir mana pun; minta revisi AI atau lengkapi butirnya.`)
         : "";
-      renderDocument((mode === "revise" ? "Revisi AI selesai. Periksa isi, fakta, dan kesesuaian dengan mata pelajaran sebelum digunakan." : "Draf AI selesai dibuat. Periksa seluruh isi, fakta, asesmen, dan kesesuaian dengan CP/TP/ATP sebelum digunakan.") + uncoveredNote);
+      renderDocument((mode === "revise" ? "Revisi AI selesai. Periksa isi, fakta, dan kesesuaian dengan mata pelajaran sebelum digunakan." : "Draf AI selesai dibuat. Periksa seluruh isi, fakta, asesmen, dan kesesuaian dengan CP/TP/ATP sebelum digunakan.") + uncoveredNote + (checked.retimed ? " Menit kegiatan disesuaikan otomatis agar pas; periksa kembali pembagiannya." : ""));
       if (aiRevisionPrompt) aiRevisionPrompt.value = "";
     } catch (error) {
       showToast(error.message || "AI gagal membuat dokumen. Coba lagi.");
