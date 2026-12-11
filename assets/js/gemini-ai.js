@@ -805,9 +805,6 @@
       context.jumlah_pertemuan = meetings;
       context.JP_per_pertemuan = jp;
       context.durasi_per_pertemuan_menit = jp * 40;
-      const openingMinutes = jp === 1 ? 5 : 15;
-      const closingMinutes = jp === 1 ? 5 : 10;
-      context.pembagian_waktu_wajib_menit = { awal: openingMinutes, inti: jp * 40 - openingMinutes - closingMinutes, penutup: closingMinutes };
       if (sel) {
         context.kode_TP_pada_ATP = sel.kode || "";
         context.teknik_asesmen_pada_ATP = sel.teknik || "";
@@ -852,7 +849,7 @@
       ].join("\n");
       const strict = [
         "PERINGATAN KERAS (wajib dipatuhi, ini modul MATEMATIKA):",
-        `A. HITUNG WAKTU. Pada SETIAP pertemuan, jumlah menit baris opening tepat ${context.pembagian_waktu_wajib_menit.awal}, baris core tepat ${context.pembagian_waktu_wajib_menit.inti}, dan baris closing tepat ${context.pembagian_waktu_wajib_menit.penutup}; totalnya ${context.durasi_per_pertemuan_menit} menit. Jumlahkan kembali setiap pertemuan sebelum menjawab dan perbaiki bila selisih.`,
+        `A. HITUNG WAKTU. Pada SETIAP pertemuan, jumlah menit seluruh baris opening, core, dan closing harus tepat ${context.durasi_per_pertemuan_menit} menit. Pembagian waktunya bebas, sesuaikan dengan kebutuhan kegiatan. Jumlahkan kembali setiap pertemuan sebelum menjawab dan perbaiki bila selisih.`,
         "B. TANPA SALAH KETIK. Sebelum menjawab, baca ulang seluruh teks kata demi kata dan perbaiki ejaan, huruf yang hilang atau tertukar, serta tanda baca sesuai PUEBI/EYD dan KBBI."
       ].join("\n");
       return `${strict}\n\n${common}\n\nJENIS DOKUMEN: MODUL AJAR ${subject.toUpperCase()} UNTUK SMP/MTs BERPENDEKATAN PEMBELAJARAN MENDALAM.\nKONTEKS ATP DAN FORMULIR:\n${JSON.stringify(context, null, 2)}\n\nDATA ISIAN SAAT INI:\n${JSON.stringify(current, null, 2)}\n\n${modeText}\n\n${guide}\n\nCatatan tambahan: jangan mengisi atau mengarang CP resmi. Kegiatan harus sesuai karakteristik mata pelajaran ${subject}.`;

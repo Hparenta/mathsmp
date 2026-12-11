@@ -776,14 +776,16 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
         parseRefs(item.iktpRefs, iktpCount || 99).forEach(number => covered.add(number));
       });
       const duration = jpPerMeetingValue() * 40;
-      const openingTarget = duration === 40 ? 5 : 15;
-      const closingTarget = duration === 40 ? 5 : 10;
+      const parts = ["opening", "core", "closing"];
       result.pertemuan.forEach(item => {
-        const before = item.opening + item.core + item.closing;
-        item.opening = fitMinutes(item.opening, openingTarget);
-        item.core = fitMinutes(item.core, duration - openingTarget - closingTarget);
-        item.closing = fitMinutes(item.closing, closingTarget);
-        if (before !== item.opening + item.core + item.closing) result.retimed = true;
+        // Hanya diubah bila total satu pertemuan tidak pas; pembagian dari AI dipertahankan secara proporsional.
+        const rows = parts.map(key => item[key].split("\n").filter(line => line.trim()));
+        const before = rows.flat().join("\n");
+        const fitted = fitMinutes(before, duration);
+        if (fitted === before) return;
+        const lines = fitted.split("\n");
+        parts.forEach((key, i) => { item[key] = lines.splice(0, rows[i].length).join("\n"); });
+        result.retimed = true;
       });
       result.uncovered = Array.from({ length: iktpCount }, (_, index) => index + 1).filter(number => !covered.has(number));
       return result;
