@@ -238,3 +238,50 @@
 .rg-drive-dialog h2{margin:0 0 4px;font:800 16px 'Plus Jakarta Sans',sans-serif;color:#1f3968}.rg-drive-sub{margin:0 0 14px;font-size:11px;color:#5b6b83;line-height:1.55}
 .rg-drive-dialog .rg-field{margin-bottom:12px}.rg-drive-pick{margin:0 0 6px;border:1px solid #cbd7ec;background:#f4f7fd;color:#27406b}
 .rg-drive-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.rg-drive-actions .rg-small-btn:not(.rg-btn-drive){border:1px solid #cbd7ec;background:#fff;color:#27406b}
+
+/* Modul Ajar: kertas F4 (215 × 330 mm), margin 2 cm, isi 11 pt, rata kiri-kanan */
+body[data-generator="modul"] .rg-document p,
+body[data-generator="modul"] .rg-document li,
+body[data-generator="modul"] .rg-document td,
+body[data-generator="modul"] .rg-document .rg-mod-seg{text-align:justify}
+body[data-generator="modul"] .rg-document .rg-mod-time,
+body[data-generator="modul"] .rg-document .rg-ik-c,
+body[data-generator="modul"] .rg-document .rg-mod-banner td,
+body[data-generator="modul"] .rg-document .rg-mod-banner p,
+body[data-generator="modul"] .rg-document .rg-sign td,
+body[data-generator="modul"] .rg-document .rg-sign p{text-align:center}
+body[data-generator="modul"] .rg-document .rg-mod-total td:last-child{text-align:right}
+/* Rubrik berkolom sempit: rata kiri-kanan membuat jarak antarkata renggang */
+body[data-generator="modul"] .rg-document .rg-mod-rubric td{text-align:left}
+
+@media screen and (min-width:651px){
+  body[data-generator="modul"] .rg-document-wrap{overflow-x:auto}
+  body[data-generator="modul"] .rg-document{box-sizing:border-box;width:215mm;max-width:none;min-height:330mm;margin:0 auto;padding:20mm;font-size:11pt;zoom:var(--rg-zoom,1)}
+  body[data-generator="modul"] .rg-document .rg-mod-table{font-size:11pt}
+  body[data-generator="modul"] .rg-document .rg-mod-rubric{min-width:0}
+}
+
+@media print{
+  body[data-generator="modul"] .rg-document{zoom:1;max-width:none!important;margin:0!important;font-size:11pt!important}
+  body[data-generator="modul"] .rg-document p,
+  body[data-generator="modul"] .rg-document li,
+  body[data-generator="modul"] .rg-document .rg-mod-table,
+  body[data-generator="modul"] .rg-document .rg-mod-table td,
+  body[data-generator="modul"] .rg-document .rg-mod-table tbody th{font-size:11pt!important}
+  body[data-generator="modul"] .rg-document .rg-mod-table{overflow:visible;min-width:0}
+  body[data-generator="modul"] .rg-mod-scroll{overflow:visible}
+  body[data-generator="modul"] .rg-document h2,
+  body[data-generator="modul"] .rg-document h3{break-after:avoid}
+}
+
+/* Perapian tabel Modul Ajar */
+body[data-generator="modul"] .rg-document .rg-mod-id td{text-align:left}
+body[data-generator="modul"] .rg-document .rg-mod-steps thead th.rg-mod-time{color:#fff}
+body[data-generator="modul"] .rg-document .rg-mod-iktp{table-layout:fixed}
+body[data-generator="modul"] .rg-document .rg-mod-iktp tr>*:first-child{width:72px}
+body[data-generator="modul"] .rg-document .rg-mod-iktp tr>*:last-child{width:108px}
+@media print{body[data-generator="modul"] .rg-document .rg-mod-kv>tbody>tr:has(.rg-mod-iktp){break-inside:auto;page-break-inside:auto}}
+body[data-generator="modul"] .rg-document .rg-mod-iktp thead th:nth-child(2){width:auto}
+body[data-generator="modul"] .rg-document .rg-mod-iktp tr>*:first-child{width:82px!important;white-space:nowrap}
+body[data-generator="modul"] .rg-document .rg-mod-iktp tr>*:last-child{width:120px!important}
+body[data-generator="modul"] .rg-document .rg-mod-iktp td:nth-child(2){text-align:left}
