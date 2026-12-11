@@ -983,11 +983,12 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     }
     const bodyHTML = copy.innerHTML;
     const style = `body{font-family:Arial,sans-serif;font-size:11pt;line-height:1.5;color:#17233b}h1{text-align:center;font-size:16pt;color:#14294d}h2{font-size:12pt;color:#14294d;margin-top:18px}h3{font-size:11pt;margin-top:13px}table{border-collapse:collapse;width:100%;margin:7px 0}td,th{border:1px solid #9aa8ba;padding:6px;vertical-align:top;text-align:left}th{background:#eef2f8}.rg-doc-meta{border:0}.rg-doc-meta td{border:0;padding:3px 5px}.rg-doc-subtitle{text-align:center}.rg-doc-question{margin:12px 0}.rg-doc-options{margin-left:24px}.rg-doc-answer-space{height:45px;border-bottom:1px dotted #999}.rg-mod-banner{border:0;background:#14294d}.rg-mod-banner td{border:0;background:#14294d;color:#ffffff;padding:14px 18px}.rg-mod-banner h1{color:#ffffff;margin:4px 0}.rg-mod-banner p{color:#dbe6f7;margin:2px 0;text-align:center}.rg-mod-kicker{color:#9fc0ff;font-size:8.5pt;text-align:center;letter-spacing:1px}.rg-mod-table th{background:#e6eefb;color:#14294d}.rg-mod-table thead th{background:#1f4fa3;color:#ffffff}.rg-mod-time{width:80px;text-align:center}.rg-mod-chip{background:#e6eefb;color:#1f4fa3;font-weight:bold;font-size:9pt}.rg-mod-total td{background:#f3f6fb;font-weight:bold}.rg-sign,.rg-sign td{border:0}.rg-sign td{width:50%;text-align:center;padding:4px}.rg-sign p{margin:0}.rg-lk-goal{border:1px solid #9bd3b4;background:#effaf3;padding:8px 12px;margin:10px 0}.rg-lk-challenge{border:1px solid #f1c27d;background:#fff7e9;padding:8px 12px}.rg-lk-no,.rg-lk-tick{width:44px;text-align:center}.rg-figure{text-align:center;margin:10px 0}.rg-figure figcaption{font-size:9pt;color:#40516b}`;
-    // IKTP/KKTP dicetak pada kertas folio (F4, 21,5 × 33 cm); jenis dokumen lain tetap memakai pengaturan bawaan.
-    const folio = type === "iktp";
+    // Modul Ajar dan IKTP/KKTP memakai kertas folio (F4, 21,5 × 33 cm); jenis dokumen lain tetap memakai pengaturan bawaan.
+    const folio = type === "iktp" || type === "modul";
+    const modulStyle = type === "modul" ? "p,li,td,th,.rg-mod-seg{font-size:11pt}p,li,td,.rg-mod-seg{text-align:justify;text-justify:inter-word}.rg-mod-time,.rg-ik-c,.rg-sign td,.rg-sign p,.rg-mod-banner p{text-align:center}.rg-mod-rubric td,.rg-mod-id td{text-align:left}.rg-mod-kicker{font-size:8.5pt}.rg-mod-chip{font-size:9pt}" : "";
     const extraStyle = `.rg-ik-c{text-align:center}.rg-ik-banner h1{letter-spacing:2px}.rg-output-empty{color:#8a6d1d}${folio ? "@page WordSection1{size:21.5cm 33cm;margin:2cm}div.WordSection1{page:WordSection1}" : ""}`;
     const htmlOpen = folio ? '<html lang="id" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">' : '<html lang="id">';
-    const file = `<!DOCTYPE html>${htmlOpen}<head><meta charset="UTF-8"><title>${esc(title)}</title><style>${style}${extraStyle}</style></head><body>${folio ? `<div class="WordSection1">${bodyHTML}</div>` : bodyHTML}</body></html>`;
+    const file = `<!DOCTYPE html>${htmlOpen}<head><meta charset="UTF-8"><title>${esc(title)}</title><style>${style}${extraStyle}${modulStyle}</style></head><body>${folio ? `<div class="WordSection1">${bodyHTML}</div>` : bodyHTML}</body></html>`;
     return { title, file, figures: targets.length };
   }
 
@@ -1305,6 +1306,16 @@ ${hasPicker ? '<button type="button" class="rg-small-btn rg-drive-pick" id="driv
   }, 0));
   aiGenerateButton?.addEventListener("click", () => runAI("generate"));
   aiReviseButton?.addEventListener("click", () => runAI("revise"));
+  // Pratinjau Modul Ajar berukuran kertas F4; diperkecil proporsional bila panel lebih sempit.
+  if (type === "modul" && window.ResizeObserver) {
+    const paperWidth = 215 * 96 / 25.4;
+    new ResizeObserver(() => {
+      const box = getComputedStyle(preview);
+      const room = preview.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+      if (room > 0) preview.style.setProperty("--rg-zoom", Math.min(1, room / paperWidth).toFixed(3));
+    }).observe(preview);
+  }
+
   wordButton.addEventListener("click", downloadWord);
   printButton.addEventListener("click", () => window.print());
   copyButton.addEventListener("click", copyDocumentText);
