@@ -755,6 +755,25 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
     return parsed.map((match, i) => `${units[i] * step} menit |${match[2]}`).join("\n");
   }
 
+  // Membetulkan salah ketik dan kata tidak baku yang sering muncul pada hasil AI.
+  const TYPO_FIXES = {
+    konkrit: "konkret", praktek: "praktik", analisa: "analisis", menganalisa: "menganalisis", resiko: "risiko",
+    aktifitas: "aktivitas", efektifitas: "efektivitas", kreatifitas: "kreativitas", obyek: "objek", subyek: "subjek",
+    sekedar: "sekadar", merubah: "mengubah", pertentu: "tertentu", mendaptkannya: "mendapatkannya",
+    menimpulkan: "menyimpulkan", kriterian: "kriteria"
+  };
+  const TYPO_PATTERN = new RegExp(`\\b(${Object.keys(TYPO_FIXES).join("|")})\\b`, "gi");
+
+  function fixTypos(value) {
+    if (Array.isArray(value)) return value.map(fixTypos);
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, fixTypos(item)]));
+    if (typeof value !== "string") return value;
+    return value.replace(TYPO_PATTERN, word => {
+      const fixed = TYPO_FIXES[word.toLowerCase()];
+      return word[0] === word[0].toUpperCase() ? fixed[0].toUpperCase() + fixed.slice(1) : fixed;
+    });
+  }
+
   function validateAIResult(result) {
     if (!result || typeof result !== "object") throw new Error("Hasil AI tidak lengkap.");
     if (type === "modul") {
@@ -950,7 +969,7 @@ ${kvTable([["Jenis asesmen", `<p>${esc(kindLabel)}</p>`], ["Skor maksimal", `<p>
         maxOutputTokens: 12000,
         timeoutMs: 180000
       });
-      const checked = validateAIResult(result);
+      const checked = validateAIResult(fixTypos(result));
       applyAIResult(checked);
       const uncoveredNote = checked.uncovered && checked.uncovered.length
         ? (type === "modul"
